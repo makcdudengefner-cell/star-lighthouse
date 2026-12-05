@@ -2,24 +2,29 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
     <title>Последняя звезда маяка — 2D Анимационный мультфильм</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500;1,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <style>
         * {
             box-sizing: border-box;
             user-select: none;
             -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
         }
         html, body {
             margin: 0;
             padding: 0;
             width: 100%;
-            height: 100%;
+            height: 100dvh;
             overflow: hidden;
+            overscroll-behavior: none;
+            touch-action: none;
             background-color: #050814;
             font-family: 'Inter', sans-serif;
         }
@@ -27,85 +32,99 @@
             display: block;
             width: 100%;
             height: 100%;
+            touch-action: none;
         }
         .font-story {
             font-family: 'Cormorant Garamond', Georgia, serif;
         }
         /* Плавное появление элементов интерфейса */
         .fade-transition {
-            transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+            transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
         }
-        /* Стилизация ползунка прогресса */
+        /* Стилизация ползунка прогресса с крупной touch-зоной */
         .timeline-track {
             cursor: pointer;
             position: relative;
+            min-height: 44px;
+            touch-action: none;
         }
-        .timeline-track:hover .timeline-thumb {
-            transform: translate(-50%, -50%) scale(1.3);
+        .timeline-track:hover .timeline-thumb,
+        .timeline-track:active .timeline-thumb {
+            transform: translate(-50%, -50%) scale(1.35);
         }
         /* Анимация пульсации кнопки старта */
         @keyframes pulseGlow {
             0%, 100% { box-shadow: 0 0 25px rgba(251, 191, 36, 0.35), inset 0 0 12px rgba(251, 191, 36, 0.2); }
-            50% { box-shadow: 0 0 42px rgba(251, 191, 36, 0.65), inset 0 0 18px rgba(251, 191, 36, 0.35); }
+            50% { box-shadow: 0 0 44px rgba(251, 191, 36, 0.7), inset 0 0 18px rgba(251, 191, 36, 0.38); }
         }
         .btn-glow {
             animation: pulseGlow 3s infinite ease-in-out;
         }
+        /* Учёт безопасных зон (notch / home indicator) на мобильных устройствах */
+        .safe-top {
+            padding-top: max(0.75rem, env(safe-area-inset-top));
+        }
+        .safe-bottom-controls {
+            bottom: max(0.65rem, env(safe-area-inset-bottom));
+        }
+        .safe-bottom-subtitles {
+            bottom: calc(max(0.65rem, env(safe-area-inset-bottom)) + 3.85rem);
+        }
     </style>
 </head>
-<body class="relative w-screen h-screen overflow-hidden bg-[#050814] text-slate-100">
+<body class="relative w-screen h-[100dvh] overflow-hidden bg-[#050814] text-slate-100">
 
     <!-- Основной холст мультфильма -->
     <canvas id="movieCanvas"></canvas>
 
-    <!-- Верхние кинематографические полосы (Letterbox) для атмосферы кино -->
-    <div id="letterboxTop" class="pointer-events-none fixed top-0 left-0 w-full h-6 sm:h-10 bg-gradient-to-b from-black/80 to-transparent z-10"></div>
-    <div id="letterboxBottom" class="pointer-events-none fixed bottom-0 left-0 w-full h-16 sm:h-24 bg-gradient-to-t from-black/90 via-black/40 to-transparent z-10"></div>
+    <!-- Верхние и нижние кинематографические полосы (Letterbox) -->
+    <div id="letterboxTop" class="pointer-events-none fixed top-0 left-0 w-full h-7 sm:h-11 bg-gradient-to-b from-black/85 to-transparent z-10"></div>
+    <div id="letterboxBottom" class="pointer-events-none fixed bottom-0 left-0 w-full h-24 sm:h-28 bg-gradient-to-t from-black/95 via-black/50 to-transparent z-10"></div>
 
-    <!-- Стартовый экран (необходим для запуска Web Audio API и погружения) -->
-    <div id="startOverlay" class="fixed inset-0 z-30 flex flex-col items-center justify-center bg-[#050814]/85 backdrop-blur-md px-6 text-center fade-transition">
-        <div class="max-w-xl w-full flex flex-col items-center">
-            <div class="mb-3 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-500/10 border border-amber-400/25 text-amber-300/90 text-xs tracking-widest uppercase">
+    <!-- Стартовый экран -->
+    <div id="startOverlay" class="fixed inset-0 z-30 flex flex-col items-center justify-center bg-[#050814]/82 backdrop-blur-md px-5 sm:px-8 text-center fade-transition overflow-y-auto">
+        <div class="max-w-xl w-full flex flex-col items-center py-6">
+            <div class="mb-3 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-500/10 border border-amber-400/25 text-amber-300/90 text-[11px] sm:text-xs tracking-widest uppercase">
                 <span>✦</span> Интерактивный 2D-мультфильм <span>✦</span>
             </div>
-            <h1 class="font-story text-4xl sm:text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-200 to-amber-500/80 drop-shadow-sm mb-2 tracking-wide">
+            <h1 class="font-story text-[clamp(2.2rem,6vw,3.9rem)] leading-tight font-bold text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-200 to-amber-500/85 drop-shadow-sm mb-2 tracking-wide">
                 Последняя звезда маяка
             </h1>
-            <p class="font-story italic text-xl sm:text-2xl text-amber-200/95 mb-4 tracking-wide drop-shadow-[0_0_14px_rgba(251,191,36,0.45)]">
-                Для Полины от Максима ✨
+            <p class="font-story italic text-[clamp(1.25rem,3.5vw,1.65rem)] text-amber-200 mb-3 tracking-wide drop-shadow-[0_0_16px_rgba(251,191,36,0.5)]">
+                Для Златы от Максима ✨
             </p>
-            <p class="font-story italic text-lg sm:text-xl text-slate-300/90 mb-8 max-w-md leading-relaxed">
+            <p class="font-story italic text-[clamp(1.05rem,2.8vw,1.3rem)] text-slate-300/90 mb-7 max-w-md leading-relaxed">
                 Сказка о маленьком лесном фонарщике, который отправился сквозь спящий лес, чтобы вернуть свет забытой долине.
             </p>
-            <button id="btnStart" class="btn-glow group relative inline-flex items-center gap-3 px-8 py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 font-semibold text-base sm:text-lg tracking-wide hover:from-amber-400 hover:to-amber-300 active:scale-95 transition-all cursor-pointer">
+            <button id="btnStart" class="btn-glow group relative inline-flex items-center justify-center gap-3 min-h-[52px] px-7 sm:px-9 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 font-semibold text-base sm:text-lg tracking-wide hover:from-amber-400 hover:to-amber-300 active:scale-95 transition-all cursor-pointer">
                 <svg class="w-5 h-5 fill-current transition-transform group-hover:translate-x-0.5" viewBox="0 0 24 24">
                     <path d="M8 5v14l11-7z"/>
                 </svg>
                 <span>Смотреть мультфильм</span>
             </button>
-            <p class="mt-5 text-xs text-slate-400/80 flex items-center gap-1.5">
-                <svg class="w-4 h-4 text-amber-400/70" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <p class="mt-5 text-[11px] sm:text-xs text-slate-400/85 flex items-center justify-center gap-1.5 max-w-sm">
+                <svg class="w-4 h-4 shrink-0 text-amber-400/80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
                 </svg>
-                Рекомендуется включить звук — музыка и эффекты создаются в реальном времени
+                <span>Включите звук — живая музыка и звуки природы генерируются в реальном времени</span>
             </p>
         </div>
     </div>
 
     <!-- Финальный экран после завершения истории -->
-    <div id="endOverlay" class="hidden opacity-0 fixed inset-0 z-30 flex flex-col items-center justify-center bg-[#050814]/75 backdrop-blur-sm px-6 text-center fade-transition">
-        <div class="max-w-lg w-full flex flex-col items-center p-8 rounded-3xl bg-slate-950/75 border border-amber-300/20 shadow-2xl">
-            <div class="text-amber-300 text-2xl mb-2">✦ ✦ ✦</div>
-            <h2 class="font-story text-3xl sm:text-5xl font-bold text-amber-100 mb-2">
+    <div id="endOverlay" class="hidden opacity-0 fixed inset-0 z-30 flex flex-col items-center justify-center bg-[#050814]/75 backdrop-blur-sm px-5 text-center fade-transition">
+        <div class="max-w-lg w-full flex flex-col items-center p-6 sm:p-8 rounded-3xl bg-slate-950/80 border border-amber-300/25 shadow-2xl">
+            <div class="text-amber-300 text-xl sm:text-2xl mb-2">✦ ✦ ✦</div>
+            <h2 class="font-story text-[clamp(1.9rem,5vw,3rem)] leading-tight font-bold text-amber-100 mb-2">
                 Свет вернулся в долину
             </h2>
-            <p class="font-story italic text-xl sm:text-2xl text-amber-200/95 mb-4 drop-shadow-[0_0_12px_rgba(251,191,36,0.4)]">
-                Для Полины от Максима ✨
+            <p class="font-story italic text-[clamp(1.25rem,3.5vw,1.6rem)] text-amber-200 mb-4 drop-shadow-[0_0_14px_rgba(251,191,36,0.45)]">
+                Для Златы от Максима ✨
             </p>
-            <p class="font-story italic text-lg sm:text-xl text-slate-300 mb-7 leading-relaxed">
+            <p class="font-story italic text-[clamp(1.05rem,2.6vw,1.25rem)] text-slate-300 mb-7 leading-relaxed">
                 «Даже самый маленький огонёк способен разбудить целое небо, если им поделиться».
             </p>
-            <button id="btnReplay" class="btn-glow inline-flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 font-semibold text-base hover:from-amber-400 hover:to-amber-300 active:scale-95 transition-all cursor-pointer">
+            <button id="btnReplay" class="btn-glow inline-flex items-center justify-center gap-2.5 min-h-[48px] px-7 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 font-semibold text-base hover:from-amber-400 hover:to-amber-300 active:scale-95 transition-all cursor-pointer">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
                 </svg>
@@ -114,17 +133,17 @@
         </div>
     </div>
 
-    <!-- Субтитры мультфильма -->
-    <div id="subtitleContainer" class="pointer-events-none fixed bottom-16 sm:bottom-20 left-0 w-full z-20 flex justify-center px-4">
-        <div id="subtitleBox" class="opacity-0 transform translate-y-2 transition-all duration-500 max-w-2xl px-6 py-2.5 rounded-2xl bg-slate-950/65 backdrop-blur-md border border-white/10 shadow-lg text-center">
-            <p id="subtitleText" class="font-story text-lg sm:text-2xl text-amber-50/95 tracking-wide leading-snug"></p>
+    <!-- Субтитры мультфильма (адаптивный размер шрифта и отступ от safe-area) -->
+    <div id="subtitleContainer" class="pointer-events-none fixed safe-bottom-subtitles left-0 w-full z-20 flex justify-center px-3 sm:px-6">
+        <div id="subtitleBox" class="opacity-0 transform translate-y-2 transition-all duration-500 max-w-2xl px-4 sm:px-6 py-2 sm:py-2.5 rounded-2xl bg-slate-950/70 backdrop-blur-md border border-white/10 shadow-lg text-center">
+            <p id="subtitleText" class="font-story text-[clamp(1.05rem,3vw,1.55rem)] text-amber-50/95 tracking-wide leading-snug"></p>
         </div>
     </div>
 
-    <!-- Нижняя панель управления плеером -->
-    <div id="playerControls" class="fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-20 w-[94%] max-w-3xl px-4 py-2 rounded-2xl bg-slate-950/75 backdrop-blur-md border border-white/10 shadow-xl flex items-center gap-3 sm:gap-4 opacity-90 hover:opacity-100 transition-opacity">
+    <!-- Нижняя панель управления плеером (крупные touch-цели >= 44px для смартфонов) -->
+    <div id="playerControls" class="fixed safe-bottom-controls left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-3xl px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-2xl bg-slate-950/80 backdrop-blur-md border border-white/15 shadow-xl flex items-center gap-1.5 sm:gap-3 opacity-95 hover:opacity-100 transition-opacity">
         <!-- Пауза / Воспроизведение -->
-        <button id="btnPlayPause" title="Пауза / Продолжить" class="p-2 rounded-xl text-amber-200 hover:bg-white/10 active:scale-95 transition cursor-pointer">
+        <button id="btnPlayPause" aria-label="Пауза или продолжить" title="Пауза / Продолжить" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-amber-200 hover:bg-white/10 active:scale-95 transition cursor-pointer">
             <svg id="iconPause" class="w-5 h-5 fill-current" viewBox="0 0 24 24">
                 <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/>
             </svg>
@@ -134,32 +153,32 @@
         </button>
 
         <!-- Перезапуск -->
-        <button id="btnRestart" title="Сначала" class="p-2 rounded-xl text-slate-300 hover:text-amber-200 hover:bg-white/10 active:scale-95 transition cursor-pointer">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <button id="btnRestart" aria-label="Сначала" title="Сначала" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-300 hover:text-amber-200 hover:bg-white/10 active:scale-95 transition cursor-pointer">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
             </svg>
         </button>
 
         <!-- Индикатор текущей сцены -->
-        <span id="sceneBadge" class="hidden md:inline-block text-xs font-medium text-amber-300/80 bg-amber-400/10 border border-amber-400/20 px-2.5 py-1 rounded-lg whitespace-nowrap">
+        <span id="sceneBadge" class="hidden md:inline-block text-xs font-medium text-amber-300/85 bg-amber-400/10 border border-amber-400/20 px-2.5 py-1 rounded-lg whitespace-nowrap">
             Сцена 1/5
         </span>
 
-        <!-- Шкала прогресса (можно перематывать кликом) -->
-        <div id="timelineTrack" class="timeline-track flex-1 h-6 flex items-center">
-            <div class="w-full h-1.5 bg-white/15 rounded-full overflow-hidden relative">
+        <!-- Шкала прогресса (удобная перемотка пальцем и мышью) -->
+        <div id="timelineTrack" class="timeline-track flex-1 flex items-center px-1">
+            <div class="w-full h-2 bg-white/15 rounded-full overflow-hidden relative">
                 <div id="timelineFill" class="h-full w-0 bg-gradient-to-r from-amber-500 via-amber-300 to-yellow-200 rounded-full"></div>
             </div>
-            <div id="timelineThumb" class="timeline-thumb absolute top-1/2 left-0 -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-amber-200 shadow-[0_0_10px_rgba(251,191,36,0.9)] transition-transform pointer-events-none"></div>
+            <div id="timelineThumb" class="timeline-thumb absolute top-1/2 left-0 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.95)] transition-transform pointer-events-none"></div>
         </div>
 
         <!-- Таймер -->
-        <div class="text-xs font-mono text-slate-300/90 tabular-nums whitespace-nowrap">
-            <span id="timeCurrent">00:00</span> / <span id="timeTotal">00:56</span>
+        <div class="text-[11px] sm:text-xs font-mono text-slate-300/90 tabular-nums whitespace-nowrap px-1">
+            <span id="timeCurrent">00:00</span><span class="hidden xs:inline"> / 00:56</span>
         </div>
 
         <!-- Звук Mute / Unmute -->
-        <button id="btnMute" title="Звук" class="p-2 rounded-xl text-amber-200 hover:bg-white/10 active:scale-95 transition cursor-pointer">
+        <button id="btnMute" aria-label="Включить или выключить звук" title="Звук" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-amber-200 hover:bg-white/10 active:scale-95 transition cursor-pointer">
             <svg id="iconSoundOn" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
             </svg>
@@ -174,23 +193,12 @@
         /**
          * ============================================================================
          * ПОСЛЕДНЯЯ ЗВЕЗДА МАЯКА — 2D Анимационный Мультфильм (Canvas + Web Audio API)
+         * Кросс-девайс версия с виртуальной кинематографической камерой (1280x720)
          * ============================================================================
-         * Архитектура:
-         * 1. SoundEngine — полностью процедурный синтезатор на Web Audio API:
-         *    - Эмбиент-пэды с мягкой фильтрацией и стерео-дилеем
-         *    - Процедурное арпеджио/мелодия, меняющая лад и настроение по сценам
-         *    - Синтезатор ветра и ночных сверчков
-         *    - Звуковые эффекты (SFX): падение звезды, шаги, прыжки, магия моста,
-         *      звон колокольчиков звезды и торжественный финальный аккорд.
-         * 2. AnimationEngine — покадровая рендер-машина (60 FPS) с таймлайном 56 секунд:
-         *    - 5 полноценных сюжетных сцен с плавными переходами (fade/crossfade)
-         *    - Физика верле (Verlet integration) для развевающегося шарфа героя
-         *    - Сквош-энд-стретч (Squash & Stretch) при прыжках и эмоциях
-         *    - Многослойный параллакс, северное сияние, река с отражениями, светлячки.
          */
 
         // ============================================================================
-        // 1. ПРОЦЕДУРНЫЙ ЗВУКОВОЙ ДВИЖОК (WEB AUDIO API)
+        // 1. ПРОЦЕДУРНЫЙ ЗВУКОВОЙ ДВИЖОК (WEB AUDIO API + IOS/ANDROID UNLOCK)
         // ============================================================================
         class SoundEngine {
             constructor() {
@@ -202,7 +210,6 @@
                 this.isMuted = false;
                 this.isInitialized = false;
 
-                // Планировщик нот музыки
                 this.noteTimer = 0;
                 this.stepIndex = 0;
                 this.ambientNoiseNode = null;
@@ -211,20 +218,20 @@
 
             init() {
                 if (this.isInitialized) {
-                    if (this.ctx && this.ctx.state === 'suspended') {
-                        this.ctx.resume();
-                    }
+                    this.unlockAudioContext();
                     return;
                 }
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
                 this.ctx = new AudioCtx();
+                this.unlockAudioContext();
 
                 // Мастер-шина
                 this.masterGain = this.ctx.createGain();
-                this.masterGain.gain.value = 0.75;
+                this.masterGain.gain.value = 0.78;
                 this.masterGain.connect(this.ctx.destination);
 
-                // Шина музыки с мягким пространственным эхом (Delay)
+                // Шина музыки с мягким пространственным эхом
                 this.musicGain = this.ctx.createGain();
                 this.musicGain.gain.value = 0.42;
 
@@ -254,15 +261,29 @@
                 this.isInitialized = true;
             }
 
+            // Надёжная разблокировка звука на iOS Safari и мобильном Chrome
+            unlockAudioContext() {
+                if (!this.ctx) return;
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+                try {
+                    const buffer = this.ctx.createBuffer(1, 1, 22050);
+                    const source = this.ctx.createBufferSource();
+                    source.buffer = buffer;
+                    source.connect(this.ctx.destination);
+                    source.start(0);
+                } catch (e) {}
+            }
+
             toggleMute() {
                 this.isMuted = !this.isMuted;
                 if (this.masterGain && this.ctx) {
-                    this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : 0.75, this.ctx.currentTime, 0.08);
+                    this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : 0.78, this.ctx.currentTime, 0.08);
                 }
                 return this.isMuted;
             }
 
-            // Мягкий шум ночного ветра
             startNightAmbience() {
                 const bufferSize = this.ctx.sampleRate * 3;
                 const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
@@ -270,7 +291,6 @@
                 let lastOut = 0.0;
                 for (let i = 0; i < bufferSize; i++) {
                     const white = Math.random() * 2 - 1;
-                    // Розовый/коричневый фильтр для мягкого шелеста ветра
                     data[i] = (lastOut + (0.02 * white)) / 1.02;
                     lastOut = data[i];
                     data[i] *= 2.5;
@@ -295,11 +315,9 @@
                 this.ambientNoiseNode = noise;
             }
 
-            // Обновление процедурной музыки в зависимости от текущей сцены
             updateMusic(dt, isPlaying, sceneIndex, progress) {
                 if (!this.isInitialized || !isPlaying || this.isMuted) return;
 
-                // Редкое стрекотание ночных сверчков в лесных сценах (1, 2)
                 if (sceneIndex <= 2) {
                     this.cricketTimer -= dt;
                     if (this.cricketTimer <= 0) {
@@ -308,7 +326,6 @@
                     }
                 }
 
-                // Темп арпеджио зависит от сцены
                 const tempos = [0.68, 0.44, 0.56, 0.48, 0.36];
                 const interval = tempos[sceneIndex] || 0.5;
 
@@ -322,25 +339,17 @@
 
             playMusicalStep(sceneIndex, step) {
                 const now = this.ctx.currentTime;
-
-                // Гармонические наборы частот (Гц) для каждой сцены
-                // Сцена 0: Загадочный ля-минор (A minor 9)
-                // Сцена 1: Волшебный фа-мажор лидийский (F Lydian)
-                // Сцена 2: Напряженный ре-минор / уменьшенный у оврага
-                // Сцена 3: Светлый до-мажор / соль-мажор (надежда)
-                // Сцена 4: Торжественный, сияющий мажорный аккорд (кульминация)
                 const scales = [
-                    [220.00, 261.63, 329.63, 392.00, 493.88, 392.00, 329.63, 261.63], // Am9
-                    [174.61, 220.00, 261.63, 329.63, 392.00, 493.88, 523.25, 392.00], // Fmaj7#11
-                    [146.83, 174.61, 220.00, 246.94, 293.66, 246.94, 220.00, 174.61], // Dm6 (напряжение)
-                    [261.63, 329.63, 392.00, 493.88, 587.33, 659.25, 587.33, 493.88], // Cmaj9
-                    [261.63, 392.00, 493.88, 523.25, 659.25, 783.99, 987.77, 1046.50] // Сияющий финал
+                    [220.00, 261.63, 329.63, 392.00, 493.88, 392.00, 329.63, 261.63],
+                    [174.61, 220.00, 261.63, 329.63, 392.00, 493.88, 523.25, 392.00],
+                    [146.83, 174.61, 220.00, 246.94, 293.66, 246.94, 220.00, 174.61],
+                    [261.63, 329.63, 392.00, 493.88, 587.33, 659.25, 587.33, 493.88],
+                    [261.63, 392.00, 493.88, 523.25, 659.25, 783.99, 987.77, 1046.50]
                 ];
 
                 const scale = scales[sceneIndex] || scales[0];
                 const freq = scale[step % scale.length];
 
-                // Мягкий колокольчик / арфа (Sine + Triangle)
                 const osc = this.ctx.createOscillator();
                 const subOsc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
@@ -357,9 +366,7 @@
                 gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
 
                 osc.connect(gain);
-                if (step % 4 === 0) {
-                    subOsc.connect(gain);
-                }
+                if (step % 4 === 0) subOsc.connect(gain);
                 gain.connect(this.musicGain);
 
                 osc.start(now);
@@ -388,49 +395,40 @@
                 }
             }
 
-            // SFX 1: Свист падающей звезды
             playShootingStar() {
                 if (!this.isInitialized || this.isMuted) return;
                 const now = this.ctx.currentTime;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
-
                 osc.type = 'sine';
                 osc.frequency.setValueAtTime(1450, now);
                 osc.frequency.exponentialRampToValueAtTime(340, now + 1.3);
-
                 gain.gain.setValueAtTime(0.001, now);
                 gain.gain.linearRampToValueAtTime(0.16, now + 0.25);
                 gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
-
                 osc.connect(gain);
                 gain.connect(this.sfxGain);
                 osc.start(now);
                 osc.stop(now + 1.4);
             }
 
-            // SFX 2: Мягкий прыжок героя по камням
             playJump() {
                 if (!this.isInitialized || this.isMuted) return;
                 const now = this.ctx.currentTime;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
-
                 osc.type = 'sine';
                 osc.frequency.setValueAtTime(210, now);
                 osc.frequency.exponentialRampToValueAtTime(460, now + 0.18);
-
                 gain.gain.setValueAtTime(0.001, now);
                 gain.gain.linearRampToValueAtTime(0.11, now + 0.03);
                 gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-
                 osc.connect(gain);
                 gain.connect(this.sfxGain);
                 osc.start(now);
                 osc.stop(now + 0.24);
             }
 
-            // SFX 3: Волшебный рост моста из светящихся лиан
             playBridgeMagic() {
                 if (!this.isInitialized || this.isMuted) return;
                 const now = this.ctx.currentTime;
@@ -451,7 +449,6 @@
                 });
             }
 
-            // SFX 4: Встреча со звездочкой (хрустальный перезвон)
             playStarChime() {
                 if (!this.isInitialized || this.isMuted) return;
                 const now = this.ctx.currentTime;
@@ -472,7 +469,6 @@
                 });
             }
 
-            // SFX 5: Кульминация — зажжение маяка (мощный теплый аккорд)
             playLighthouseIgnition() {
                 if (!this.isInitialized || this.isMuted) return;
                 const now = this.ctx.currentTime;
@@ -482,11 +478,9 @@
                     const gain = this.ctx.createGain();
                     osc.type = idx < 2 ? 'triangle' : 'sine';
                     osc.frequency.setValueAtTime(freq, now);
-
                     gain.gain.setValueAtTime(0.0001, now);
                     gain.gain.linearRampToValueAtTime(0.14 / (1 + idx * 0.12), now + 0.35);
                     gain.gain.exponentialRampToValueAtTime(0.0001, now + 4.8);
-
                     osc.connect(gain);
                     gain.connect(this.sfxGain);
                     osc.start(now);
@@ -496,22 +490,16 @@
         }
 
         // ============================================================================
-        // 2. ВСПОМОГАТЕЛЬНЫЕ МАТЕМАТИЧЕСКИЕ ФУНКЦИИ И ФИЗИКА ПЛАЩА (VERLET)
+        // 2. МАТЕМАТИКА И ФИЗИКА ШАРФА (VERLET)
         // ============================================================================
         const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
         const smoothstep = (edge0, edge1, x) => {
             const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
             return t * t * (3 - 2 * t);
         };
-        const easeOutBack = (t) => {
-            const c1 = 1.70158;
-            const c3 = c1 + 1;
-            return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-        };
 
-        // Цепочка точек для физически достоверного развевающегося шарфа/плаща героя
         class ScarfPhysics {
-            constructor(segments = 7, segmentLength = 7) {
+            constructor(segments = 8, segmentLength = 6.5) {
                 this.points = [];
                 this.segmentLength = segmentLength;
                 for (let i = 0; i < segments; i++) {
@@ -529,27 +517,26 @@
             }
 
             update(anchorX, anchorY, facing, time, windStrength = 1) {
-                // Закрепляем первую точку на шее героя
+                if (Math.hypot(anchorX - this.points[0].x, anchorY - this.points[0].y) > 160) {
+                    this.reset(anchorX, anchorY);
+                }
                 this.points[0].x = anchorX;
                 this.points[0].y = anchorY;
 
-                // Интегрирование Верле для остальных узлов
                 for (let i = 1; i < this.points.length; i++) {
                     const p = this.points[i];
-                    const vx = (p.x - p.oldX) * 0.86;
-                    const vy = (p.y - p.oldY) * 0.86;
+                    const vx = (p.x - p.oldX) * 0.85;
+                    const vy = (p.y - p.oldY) * 0.85;
                     p.oldX = p.x;
                     p.oldY = p.y;
 
-                    // Легкий ветер назад и волновое колыхание
-                    const breezeX = -facing * (0.45 * windStrength + Math.sin(time * 5 + i) * 0.25);
-                    const breezeY = 0.28 + Math.cos(time * 6.5 + i * 0.8) * 0.35;
+                    const breezeX = -facing * (0.52 * windStrength + Math.sin(time * 5.2 + i) * 0.28);
+                    const breezeY = 0.26 + Math.cos(time * 6.8 + i * 0.8) * 0.36;
 
                     p.x += vx + breezeX;
                     p.y += vy + breezeY;
                 }
 
-                // Ограничение дистанции между звеньями
                 for (let iter = 0; iter < 4; iter++) {
                     this.points[0].x = anchorX;
                     this.points[0].y = anchorY;
@@ -585,8 +572,8 @@
                     ctx.beginPath();
                     ctx.moveTo(p1.x, p1.y);
                     ctx.lineTo(p2.x, p2.y);
-                    ctx.strokeStyle = i % 2 === 0 ? '#e11d48' : '#be123c';
-                    ctx.lineWidth = 4 + ratio * 5;
+                    ctx.strokeStyle = i % 2 === 0 ? '#f43f5e' : '#be123c';
+                    ctx.lineWidth = 3.5 + ratio * 5.5;
                     ctx.stroke();
                 }
                 ctx.restore();
@@ -594,7 +581,7 @@
         }
 
         // ============================================================================
-        // 3. ГЛАВНЫЙ ДВИЖОК АНИМАЦИИ И РАСКАДРОВКИ (56 СЕКУНД, 5 СЦЕН)
+        // 3. ГЛАВНЫЙ ДВИЖОК АНИМАЦИИ С КИНЕМАТОГРАФИЧЕСКОЙ АДАПТИВНОЙ КАМЕРОЙ
         // ============================================================================
         class MovieEngine {
             constructor() {
@@ -602,18 +589,24 @@
                 this.ctx = this.canvas.getContext('2d');
                 this.sound = new SoundEngine();
 
-                this.width = window.innerWidth;
-                this.height = window.innerHeight;
+                this.screenW = window.innerWidth;
+                this.screenH = window.innerHeight;
                 this.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-                // Длительность мультфильма: 56 секунд
+                // Виртуальное пространство сцены (1280x720) — гарантирует идеальную композицию на всех экранах
+                this.worldW = 1280;
+                this.worldH = 720;
+
+                // Состояние умной камеры (автоматически фокусируется на действии на узких портретных экранах)
+                this.camFocusX = 640;
+                this.camTargetX = 640;
+
                 this.totalDuration = 56.0;
                 this.currentTime = 0;
                 this.isPlaying = false;
                 this.isEnded = false;
                 this.lastFrameTime = 0;
 
-                // Сцены с таймингами и субтитрами
                 this.scenes = [
                     {
                         id: 0,
@@ -667,60 +660,75 @@
                     }
                 ];
 
-                // Флаги одноразовых звуковых триггеров в пределах проигрывания
                 this.triggeredEvents = new Set();
-
-                // Инициализация процедурных элементов мира
                 this.stars = [];
+                this.constellations = [];
                 this.fireflies = [];
+                this.bokehParticles = [];
                 this.grassBlades = [];
-                this.scarf = new ScarfPhysics(8, 6);
-                this.heroState = { x: 0, y: 0, facing: 1, squashX: 1, squashY: 1, lanternGlow: 1 };
+                this.heroTrail = [];
+                this.scarf = new ScarfPhysics(8, 6.5);
 
                 this.initWorldAssets();
                 this.bindUI();
                 this.resize();
                 window.addEventListener('resize', () => this.resize());
+                window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 120));
             }
 
             initWorldAssets() {
-                // 160 звезд на небе
-                this.stars = Array.from({ length: 160 }, () => ({
-                    nx: Math.random(),
-                    ny: Math.random() * 0.68,
-                    size: 0.6 + Math.random() * 2.1,
+                // 190 звезд на небе (включая яркие и «спящие»)
+                this.stars = Array.from({ length: 190 }, () => ({
+                    x: Math.random() * this.worldW,
+                    y: Math.random() * (this.worldH * 0.66),
+                    size: 0.7 + Math.random() * 2.2,
                     phase: Math.random() * Math.PI * 2,
-                    speed: 1.2 + Math.random() * 2.5,
-                    isDormant: Math.random() > 0.35 // Часть звезд «спит» до финала
+                    speed: 1.2 + Math.random() * 2.6,
+                    isDormant: Math.random() > 0.36
                 }));
 
-                // 45 светлячков
-                this.fireflies = Array.from({ length: 45 }, () => ({
+                // Тонкие созвездия, проявляющиеся при пробуждении света
+                this.constellations = [
+                    [ { x: 240, y: 120 }, { x: 295, y: 95 }, { x: 350, y: 130 }, { x: 390, y: 85 }, { x: 440, y: 115 } ],
+                    [ { x: 820, y: 110 }, { x: 875, y: 145 }, { x: 930, y: 105 }, { x: 910, y: 185 }, { x: 855, y: 195 } ]
+                ];
+
+                // 55 светлячков
+                this.fireflies = Array.from({ length: 55 }, () => ({
                     nx: Math.random(),
-                    ny: 0.25 + Math.random() * 0.65,
-                    radius: 1.5 + Math.random() * 2.5,
+                    ny: 0.24 + Math.random() * 0.66,
+                    radius: 1.5 + Math.random() * 2.6,
                     phase: Math.random() * Math.PI * 2,
-                    speedX: (Math.random() - 0.5) * 0.03,
-                    speedY: (Math.random() - 0.5) * 0.02,
-                    hue: Math.random() > 0.3 ? 46 : 165
+                    speedX: (Math.random() - 0.5) * 0.025,
+                    speedY: (Math.random() - 0.5) * 0.018,
+                    hue: Math.random() > 0.32 ? 46 : 165
                 }));
 
-                // 90 травинок на переднем плане
-                this.grassBlades = Array.from({ length: 95 }, (_, i) => ({
-                    nx: i / 94 + (Math.random() - 0.5) * 0.01,
+                // 18 мягких боке-огоньков на переднем плане для глубины кадра
+                this.bokehParticles = Array.from({ length: 18 }, () => ({
+                    nx: Math.random(),
+                    ny: 0.15 + Math.random() * 0.78,
+                    radius: 14 + Math.random() * 26,
+                    phase: Math.random() * Math.PI * 2,
+                    speedX: (Math.random() - 0.5) * 0.015,
+                    hue: Math.random() > 0.4 ? 42 : 175
+                }));
+
+                // 110 травинок на переднем плане
+                this.grassBlades = Array.from({ length: 110 }, (_, i) => ({
+                    x: (i / 109) * this.worldW + (Math.random() - 0.5) * 10,
                     height: 18 + Math.random() * 34,
                     phase: Math.random() * Math.PI * 2,
-                    lean: (Math.random() - 0.5) * 8
+                    lean: (Math.random() - 0.5) * 9
                 }));
             }
 
             resize() {
-                this.width = window.innerWidth;
-                this.height = window.innerHeight;
+                this.screenW = window.innerWidth;
+                this.screenH = window.innerHeight;
                 this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-                this.canvas.width = this.width * this.dpr;
-                this.canvas.height = this.height * this.dpr;
-                this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+                this.canvas.width = Math.round(this.screenW * this.dpr);
+                this.canvas.height = Math.round(this.screenH * this.dpr);
             }
 
             bindUI() {
@@ -736,7 +744,7 @@
                 const startMovie = () => {
                     this.sound.init();
                     startOverlay.classList.add('opacity-0', 'pointer-events-none');
-                    setTimeout(() => startOverlay.classList.add('hidden'), 600);
+                    setTimeout(() => startOverlay.classList.add('hidden'), 650);
                     endOverlay.classList.add('hidden', 'opacity-0');
                     this.restart();
                 };
@@ -772,7 +780,8 @@
                     document.getElementById('iconSoundOff').classList.toggle('hidden', !muted);
                 });
 
-                // Перемотка по клику/тапу на шкалу времени
+                // Плавная перемотка кликом и свайпом пальца (touchstart + touchmove)
+                let isScrubbing = false;
                 const seek = (clientX) => {
                     this.sound.init();
                     const rect = timelineTrack.getBoundingClientRect();
@@ -781,17 +790,34 @@
                     this.isEnded = false;
                     endOverlay.classList.add('hidden', 'opacity-0');
                     this.triggeredEvents.clear();
-                    this.scarf.reset(this.width * 0.3, this.height * 0.75);
+                    this.heroTrail = [];
                     if (!this.isPlaying) {
                         this.isPlaying = true;
                         this.updatePlayPauseIcons();
                     }
                 };
 
-                timelineTrack.addEventListener('click', (e) => seek(e.clientX));
+                timelineTrack.addEventListener('mousedown', (e) => {
+                    isScrubbing = true;
+                    seek(e.clientX);
+                });
+                window.addEventListener('mousemove', (e) => {
+                    if (isScrubbing) seek(e.clientX);
+                });
+                window.addEventListener('mouseup', () => {
+                    isScrubbing = false;
+                });
+
                 timelineTrack.addEventListener('touchstart', (e) => {
+                    isScrubbing = true;
                     if (e.touches[0]) seek(e.touches[0].clientX);
                 }, { passive: true });
+                timelineTrack.addEventListener('touchmove', (e) => {
+                    if (isScrubbing && e.touches[0]) seek(e.touches[0].clientX);
+                }, { passive: true });
+                timelineTrack.addEventListener('touchend', () => {
+                    isScrubbing = false;
+                });
             }
 
             updatePlayPauseIcons() {
@@ -804,7 +830,10 @@
                 this.isPlaying = true;
                 this.isEnded = false;
                 this.triggeredEvents.clear();
-                this.scarf.reset(this.width * 0.25, this.height * 0.78);
+                this.heroTrail = [];
+                this.camFocusX = 420;
+                this.camTargetX = 420;
+                this.scarf.reset(420, 540);
                 this.updatePlayPauseIcons();
             }
 
@@ -855,10 +884,11 @@
                     }
                 }
 
+                // Плавное слежение камеры по горизонтали (особенно важно для портретных смартфонов)
+                this.camFocusX += (this.camTargetX - this.camFocusX) * Math.min(1, dt * 3.5);
+
                 const scene = this.getCurrentScene();
                 this.sound.updateMusic(dt, this.isPlaying, scene.id, this.currentTime / this.totalDuration);
-
-                // Обновляем интерфейс (прогресс-бар, время, субтитры)
                 this.updateHUD(scene);
             }
 
@@ -875,7 +905,6 @@
                 };
                 document.getElementById('timeCurrent').textContent = formatSec(this.currentTime);
 
-                // Поиск активного субтитра
                 const subBox = document.getElementById('subtitleBox');
                 const subText = document.getElementById('subtitleText');
                 const activeSub = scene.subtitles.find(
@@ -895,26 +924,46 @@
             }
 
             // ========================================================================
-            // ОТРИСОВКА КАДРА
+            // АДАПТИВНАЯ ОТРИСОВКА КАДРА (УМНЫЙ МАСШТАБ + КАМЕРА ДЛЯ ВСЕХ ЭКРАНОВ)
             // ========================================================================
             render(clockTime) {
                 const ctx = this.ctx;
-                const w = this.width;
-                const h = this.height;
+                const sw = this.screenW;
+                const sh = this.screenH;
+                const w = this.worldW;
+                const h = this.worldH;
+
                 const scene = this.getCurrentScene();
                 const sceneLocalTime = this.currentTime - scene.start;
                 const sceneDuration = scene.end - scene.start;
                 const sceneT = Math.max(0, Math.min(1, sceneLocalTime / sceneDuration));
-
-                ctx.clearRect(0, 0, w, h);
-
-                // Определяем, насколько пробуждена долина (0 в начале, 1 в кульминации сцены 5)
                 const awakening = scene.id === 4 ? smoothstep(0.18, 0.55, sceneT) : 0;
 
-                // 1. Общее ночное небо, звезды и северное сияние
-                this.drawSkyAndStars(ctx, w, h, clockTime, scene.id, awakening);
+                ctx.save();
+                ctx.scale(this.dpr, this.dpr);
+                ctx.clearRect(0, 0, sw, sh);
 
-                // 2. Рендер конкретной сюжетной сцены
+                // Вычисляем масштаб камеры так, чтобы высота сцены (720) полностью заполняла экран,
+                // а на узких вертикальных экранах камера плавно панорамировала за героем!
+                const isPortrait = sw < sh;
+                const scaleY = sh / h;
+                const scaleX = sw / w;
+                const cameraScale = isPortrait ? scaleY : Math.max(scaleX, scaleY);
+
+                const visibleWorldW = sw / cameraScale;
+                const halfVisibleW = visibleWorldW * 0.5;
+                const clampedFocusX = Math.max(halfVisibleW, Math.min(w - halfVisibleW, this.camFocusX));
+                const offsetX = sw * 0.5 - clampedFocusX * cameraScale;
+                const offsetY = (sh - h * cameraScale) * 0.5;
+
+                // 1. Небо и звезды рисуются в координатах экрана для 100% заполнения без полос
+                this.drawSkyAndStars(ctx, sw, sh, clockTime, scene.id, awakening, clampedFocusX);
+
+                // 2. Переходим в виртуальное пространство сцены 1280x720 с плавной камерой
+                ctx.save();
+                ctx.translate(offsetX, offsetY);
+                ctx.scale(cameraScale, cameraScale);
+
                 switch (scene.id) {
                     case 0:
                         this.renderScene1_LighthouseAndShootingStar(ctx, w, h, sceneT, clockTime);
@@ -929,112 +978,139 @@
                         this.renderScene4_FindingStarAndClimb(ctx, w, h, sceneT, clockTime);
                         break;
                     case 4:
-                        this.renderScene5_AwakeningFinale(ctx, w, h, sceneT, clockTime, awakening);
+                        this.renderScene5_AwakeningFinale(ctx, w, h, sceneT, clockTime, awakening, isPortrait);
                         break;
                 }
 
-                // 3. Волшебные светлячки и пыльца поверх сцены
-                this.drawFireflies(ctx, w, h, clockTime, awakening);
+                ctx.restore();
 
-                // 4. Плавные затемнения на стыках сцен (Crossfade / Fade)
-                this.drawSceneTransitions(ctx, w, h, sceneLocalTime, sceneDuration, scene.id);
+                // 3. Светлячки и боке-частицы глубины резкости поверх сцены
+                this.drawFirefliesAndBokeh(ctx, sw, sh, clockTime, awakening);
 
-                // 5. Кинематографическая виньетка по краям экрана
-                this.drawVignette(ctx, w, h);
+                // 4. Плавные затемнения на стыках сцен
+                this.drawSceneTransitions(ctx, sw, sh, sceneLocalTime, sceneDuration, scene.id);
+
+                // 5. Кинематографическая виньетка
+                this.drawVignette(ctx, sw, sh);
+
+                ctx.restore();
             }
 
             // ------------------------------------------------------------------------
-            // НЕБО, ЗВЕЗДЫ И СЕВЕРНОЕ СИЯНИЕ
+            // НЕБО, СОЗВЕЗДИЯ, СЕВЕРНОЕ СИЯНИЕ И ЛУНА
             // ------------------------------------------------------------------------
-            drawSkyAndStars(ctx, w, h, clockTime, sceneId, awakening) {
-                const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.85);
+            drawSkyAndStars(ctx, sw, sh, clockTime, sceneId, awakening, focusX) {
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, sh * 0.88);
                 if (awakening > 0) {
-                    // В финале небо наполняется глубоким сапфирово-золотым сиянием
-                    skyGrad.addColorStop(0, '#09112b');
-                    skyGrad.addColorStop(0.5, lerpColor('#111d42', '#26386e', awakening));
-                    skyGrad.addColorStop(1, lerpColor('#1b2a4a', '#7c4d3b', awakening));
+                    skyGrad.addColorStop(0, '#070e26');
+                    skyGrad.addColorStop(0.5, lerpColor('#101c40', '#273c75', awakening));
+                    skyGrad.addColorStop(1, lerpColor('#192847', '#8c533e', awakening));
                 } else {
-                    skyGrad.addColorStop(0, '#040714');
-                    skyGrad.addColorStop(0.55, '#0b142e');
-                    skyGrad.addColorStop(1, '#162544');
+                    skyGrad.addColorStop(0, '#030612');
+                    skyGrad.addColorStop(0.55, '#0b1530');
+                    skyGrad.addColorStop(1, '#162647');
                 }
                 ctx.fillStyle = skyGrad;
-                ctx.fillRect(0, 0, w, h);
+                ctx.fillRect(0, 0, sw, sh);
 
-                // Мягкое северное сияние (Aurora)
+                // Многослойное переливающееся северное сияние
                 ctx.save();
                 ctx.globalCompositeOperation = 'lighter';
-                const auroraAlpha = 0.08 + awakening * 0.14;
-                const auroraGrad = ctx.createLinearGradient(0, h * 0.08, w, h * 0.42);
-                auroraGrad.addColorStop(0, 'rgba(45, 212, 191, 0)');
-                auroraGrad.addColorStop(0.35, `rgba(52, 211, 153, ${auroraAlpha})`);
-                auroraGrad.addColorStop(0.65, `rgba(129, 140, 248, ${auroraAlpha * 0.9})`);
-                auroraGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+                const auroraAlpha = 0.08 + awakening * 0.15;
+                for (let layer = 0; layer < 2; layer++) {
+                    const auroraGrad = ctx.createLinearGradient(0, sh * (0.06 + layer * 0.06), sw, sh * 0.44);
+                    auroraGrad.addColorStop(0, 'rgba(45, 212, 191, 0)');
+                    auroraGrad.addColorStop(0.35, `rgba(52, 211, 153, ${auroraAlpha * (layer === 0 ? 1 : 0.7)})`);
+                    auroraGrad.addColorStop(0.68, `rgba(129, 140, 248, ${auroraAlpha * 0.85})`);
+                    auroraGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
 
-                ctx.fillStyle = auroraGrad;
-                ctx.beginPath();
-                ctx.moveTo(0, h * 0.35);
-                for (let x = 0; x <= w; x += 60) {
-                    const wave = Math.sin(x * 0.004 + clockTime * 0.6) * 28 + Math.cos(x * 0.009 - clockTime * 0.4) * 16;
-                    ctx.lineTo(x, h * 0.22 + wave);
+                    ctx.fillStyle = auroraGrad;
+                    ctx.beginPath();
+                    ctx.moveTo(0, sh * 0.38);
+                    for (let x = 0; x <= sw + 50; x += 50) {
+                        const wave = Math.sin(x * 0.004 + clockTime * (0.55 + layer * 0.2) + layer) * 32
+                                   + Math.cos(x * 0.009 - clockTime * 0.35) * 16;
+                        ctx.lineTo(x, sh * (0.20 + layer * 0.05) + wave);
+                    }
+                    ctx.lineTo(sw, sh * 0.48);
+                    ctx.lineTo(0, sh * 0.48);
+                    ctx.closePath();
+                    ctx.fill();
                 }
-                ctx.lineTo(w, h * 0.45);
-                ctx.lineTo(0, h * 0.45);
-                ctx.closePath();
-                ctx.fill();
                 ctx.restore();
 
-                // Мерцающие звезды
+                // Созвездия (проявляются в финале)
+                if (awakening > 0.15) {
+                    ctx.save();
+                    ctx.strokeStyle = `rgba(253, 224, 71, ${awakening * 0.28})`;
+                    ctx.lineWidth = 1.1;
+                    this.constellations.forEach(pts => {
+                        ctx.beginPath();
+                        pts.forEach((pt, i) => {
+                            const sx = (pt.x / this.worldW) * sw;
+                            const sy = (pt.y / this.worldH) * sh;
+                            if (i === 0) ctx.moveTo(sx, sy);
+                            else ctx.lineTo(sx, sy);
+                        });
+                        ctx.stroke();
+                    });
+                    ctx.restore();
+                }
+
+                // Мерцающие звезды с лёгким параллаксом от камеры
+                const parallaxShift = (focusX - 640) * 0.08;
                 for (const s of this.stars) {
-                    // Спящие звезды загораются только при пробуждении света в финале
                     if (s.isDormant && awakening <= 0.05) continue;
                     const visibility = s.isDormant ? awakening : 1;
                     const twinkle = 0.45 + 0.55 * Math.sin(clockTime * s.speed + s.phase);
                     const alpha = twinkle * visibility * 0.95;
+
+                    const sx = (((s.x - parallaxShift) / this.worldW) * sw + sw) % sw;
+                    const sy = (s.y / this.worldH) * sh;
 
                     ctx.save();
                     ctx.fillStyle = s.isDormant
                         ? `rgba(254, 240, 138, ${alpha})`
                         : `rgba(226, 232, 240, ${alpha})`;
                     ctx.beginPath();
-                    ctx.arc(s.nx * w, s.ny * h, s.size * (0.85 + twinkle * 0.3), 0, Math.PI * 2);
+                    ctx.arc(sx, sy, s.size * (0.85 + twinkle * 0.32), 0, Math.PI * 2);
                     ctx.fill();
 
-                    // Крестообразный блик у крупных звезд
-                    if (s.size > 1.8 && twinkle > 0.7) {
-                        ctx.strokeStyle = `rgba(254, 243, 199, ${alpha * 0.6})`;
-                        ctx.lineWidth = 0.8;
-                        const r = s.size * 3.2;
+                    if (s.size > 1.85 && twinkle > 0.72) {
+                        ctx.strokeStyle = `rgba(254, 243, 199, ${alpha * 0.65})`;
+                        ctx.lineWidth = 0.85;
+                        const r = s.size * 3.4;
                         ctx.beginPath();
-                        ctx.moveTo(s.nx * w - r, s.ny * h);
-                        ctx.lineTo(s.nx * w + r, s.ny * h);
-                        ctx.moveTo(s.nx * w, s.ny * h - r);
-                        ctx.lineTo(s.nx * w, s.ny * h + r);
+                        ctx.moveTo(sx - r, sy);
+                        ctx.lineTo(sx + r, sy);
+                        ctx.moveTo(sx, sy - r);
+                        ctx.lineTo(sx, sy + r);
                         ctx.stroke();
                     }
                     ctx.restore();
                 }
 
-                // Тонкий полумесяц луны
-                const moonX = w * 0.82;
-                const moonY = h * 0.16;
+                // Луна со светящимся гало
+                const moonX = sw * 0.82 - parallaxShift * 0.4;
+                const moonY = sh * 0.16;
+                const moonR = Math.max(16, Math.min(24, Math.min(sw, sh) * 0.032));
                 ctx.save();
-                const moonGlow = ctx.createRadialGradient(moonX, moonY, 8, moonX, moonY, 95);
-                moonGlow.addColorStop(0, 'rgba(254, 249, 195, 0.25)');
+                const moonGlow = ctx.createRadialGradient(moonX, moonY, moonR * 0.3, moonX, moonY, moonR * 4.5);
+                moonGlow.addColorStop(0, 'rgba(254, 249, 195, 0.28)');
                 moonGlow.addColorStop(1, 'rgba(254, 249, 195, 0)');
                 ctx.fillStyle = moonGlow;
                 ctx.beginPath();
-                ctx.arc(moonX, moonY, 95, 0, Math.PI * 2);
+                ctx.arc(moonX, moonY, moonR * 4.5, 0, Math.PI * 2);
                 ctx.fill();
 
                 ctx.fillStyle = '#fef9c3';
                 ctx.beginPath();
-                ctx.arc(moonX, moonY, 22, 0, Math.PI * 2);
+                ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2);
                 ctx.fill();
 
-                ctx.fillStyle = '#09122b';
+                ctx.fillStyle = '#081129';
                 ctx.beginPath();
-                ctx.arc(moonX - 8, moonY - 5, 19, 0, Math.PI * 2);
+                ctx.arc(moonX - moonR * 0.36, moonY - moonR * 0.22, moonR * 0.86, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.restore();
             }
@@ -1043,71 +1119,67 @@
             // СЦЕНА 1: НОЧНАЯ ДОЛИНА, ПОГАСШИЙ МАЯК И ПАДАЮЩАЯ ЗВЕЗДА (0 - 11с)
             // ------------------------------------------------------------------------
             renderScene1_LighthouseAndShootingStar(ctx, w, h, t, clockTime) {
-                // Дальние горы (параллакс)
-                this.drawMountainLayer(ctx, w, h, 0.62, '#0d1936', 70, 0.0022, 0);
-                this.drawMountainLayer(ctx, w, h, 0.70, '#091229', 45, 0.0035, 1.5);
+                this.drawMountainLayer(ctx, w, h, 0.62, '#0d1936', 78, 0.0022, 0, true);
+                this.drawMountainLayer(ctx, w, h, 0.70, '#091229', 48, 0.0035, 1.5, false);
 
-                // Силуэт старого спящего маяка на утесе слева
-                const lhX = w * 0.22;
+                const lhX = w * 0.23;
                 const lhBaseY = h * 0.76;
                 this.drawLighthouse(ctx, lhX, lhBaseY, 1.0, 0, clockTime);
 
-                // Падающая звезда (пролетает с 4.2с до 7.2с)
+                // Падающая звезда
                 if (t > 0.36 && t < 0.72) {
                     this.triggerOnce('s1_shooting_star', () => this.sound.playShootingStar());
                     const starProgress = (t - 0.36) / 0.36;
-                    const sx = lerp(w * 0.25, w * 0.88, starProgress);
+                    const sx = lerp(w * 0.26, w * 0.86, starProgress);
                     const sy = lerp(h * 0.12, h * 0.64, Math.pow(starProgress, 1.25));
 
-                    // Светящийся хвост кометы
                     ctx.save();
                     ctx.globalCompositeOperation = 'lighter';
-                    const tailGrad = ctx.createLinearGradient(sx, sy, sx - 160, sy - 110);
-                    tailGrad.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
-                    tailGrad.addColorStop(0.4, 'rgba(251, 191, 36, 0.45)');
+                    const tailGrad = ctx.createLinearGradient(sx, sy, sx - 170, sy - 115);
+                    tailGrad.addColorStop(0, 'rgba(254, 240, 138, 0.98)');
+                    tailGrad.addColorStop(0.4, 'rgba(251, 191, 36, 0.48)');
                     tailGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
                     ctx.strokeStyle = tailGrad;
-                    ctx.lineWidth = 5;
+                    ctx.lineWidth = 5.5;
                     ctx.lineCap = 'round';
                     ctx.beginPath();
                     ctx.moveTo(sx, sy);
-                    ctx.lineTo(sx - 160, sy - 110);
+                    ctx.lineTo(sx - 170, sy - 115);
                     ctx.stroke();
 
-                    // Ядро падающей звезды
-                    const glow = ctx.createRadialGradient(sx, sy, 1, sx, sy, 26);
+                    const glow = ctx.createRadialGradient(sx, sy, 1, sx, sy, 28);
                     glow.addColorStop(0, '#ffffff');
                     glow.addColorStop(0.4, '#fde047');
                     glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
                     ctx.fillStyle = glow;
                     ctx.beginPath();
-                    ctx.arc(sx, sy, 26, 0, Math.PI * 2);
+                    ctx.arc(sx, sy, 28, 0, Math.PI * 2);
                     ctx.fill();
                     ctx.restore();
                 }
 
-                // Холм на переднем плане
                 this.drawGroundHill(ctx, w, h, 0.76, '#060c1d');
 
-                // Герой стоит на холме, смотрит на маяк, затем поворачивается за звездой и бежит вправо
                 const walkStart = 0.68;
-                let heroX = w * 0.34;
+                let heroX = w * 0.35;
                 let facing = -1;
                 let walkCycle = 0;
 
                 if (t > 0.42 && t <= walkStart) {
-                    facing = 1; // Повернулся вслед за звездой
+                    facing = 1;
                 } else if (t > walkStart) {
                     const moveT = (t - walkStart) / (1 - walkStart);
-                    heroX = lerp(w * 0.34, w * 0.68, moveT);
+                    heroX = lerp(w * 0.35, w * 0.70, moveT);
                     facing = 1;
                     walkCycle = clockTime * 11;
                 }
 
+                // Камера фокусируется между маяком и героем, а затем следует за героем
+                this.camTargetX = t < 0.45 ? lerp(lhX + 90, heroX, 0.5) : heroX + 60;
+
                 const heroY = h * 0.76 - Math.abs(Math.sin(walkCycle)) * 6;
                 const squashY = 1 + Math.sin(walkCycle * 2) * 0.05;
                 this.drawHero(ctx, heroX, heroY, facing, 1 / squashY, squashY, clockTime, 1.0);
-
                 this.drawForegroundGrass(ctx, w, h, 0.76, clockTime, 0);
             }
 
@@ -1117,11 +1189,9 @@
             renderScene2_MushroomForestAndRiver(ctx, w, h, t, clockTime) {
                 const parallaxOffset = t * 180;
 
-                // Дальние деревья в тумане
-                this.drawForestSilhouettes(ctx, w, h, 0.66, '#0b1836', parallaxOffset * 0.3, 12);
-                this.drawForestSilhouettes(ctx, w, h, 0.71, '#081229', parallaxOffset * 0.6, 8);
+                this.drawForestSilhouettes(ctx, w, h, 0.66, '#0b1836', parallaxOffset * 0.3, 14);
+                this.drawForestSilhouettes(ctx, w, h, 0.71, '#081229', parallaxOffset * 0.6, 9);
 
-                // Река в нижней части экрана с отражением луны и светящихся грибов
                 const riverY = h * 0.73;
                 const riverGrad = ctx.createLinearGradient(0, riverY, 0, h);
                 riverGrad.addColorStop(0, '#0c1f3f');
@@ -1130,11 +1200,25 @@
                 ctx.fillStyle = riverGrad;
                 ctx.fillRect(0, riverY, w, h - riverY);
 
+                // Отражение луны на воде
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                const moonReflX = w * 0.78;
+                for (let i = 0; i < 8; i++) {
+                    const ry = riverY + 12 + i * 20;
+                    const rw = 26 - i * 2.2 + Math.sin(clockTime * 3 + i) * 6;
+                    ctx.fillStyle = `rgba(254, 249, 195, ${0.14 - i * 0.014})`;
+                    ctx.beginPath();
+                    ctx.ellipse(moonReflX + Math.sin(clockTime * 2 + i) * 5, ry, rw, 2.5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+
                 // Рябь на воде
                 ctx.save();
                 ctx.strokeStyle = 'rgba(147, 197, 253, 0.14)';
                 ctx.lineWidth = 1.5;
-                for (let i = 0; i < 16; i++) {
+                for (let i = 0; i < 18; i++) {
                     const rx = ((i * 130 - parallaxOffset * 0.9) % (w + 160) + (w + 160)) % (w + 160) - 80;
                     const ry = riverY + 14 + (i % 5) * ((h - riverY - 25) / 5);
                     const len = 35 + Math.sin(clockTime * 2 + i) * 15;
@@ -1145,37 +1229,51 @@
                 }
                 ctx.restore();
 
-                // Светящиеся волшебные грибы на берегах
-                const mushroomPositions = [0.12, 0.28, 0.56, 0.74, 0.90];
+                const stones = [
+                    { x: w * 0.16, y: riverY + 18, r: 36 },
+                    { x: w * 0.37, y: riverY + 26, r: 32 },
+                    { x: w * 0.59, y: riverY + 16, r: 34 },
+                    { x: w * 0.82, y: riverY + 22, r: 40 }
+                ];
+
+                const totalJumps = stones.length - 1;
+                const jumpProgressTotal = t * totalJumps;
+                const jumpIdx = Math.min(totalJumps - 1, Math.floor(jumpProgressTotal));
+                const localJumpT = jumpProgressTotal - jumpIdx;
+
+                this.triggerOnce(`s2_jump_${jumpIdx}`, () => this.sound.playJump());
+
+                const fromStone = stones[jumpIdx];
+                const toStone = stones[jumpIdx + 1];
+                const heroX = lerp(fromStone.x, toStone.x, localJumpT);
+                const arcHeight = 76;
+                const heroY = lerp(fromStone.y - 6, toStone.y - 6, localJumpT) - Math.sin(localJumpT * Math.PI) * arcHeight;
+
+                this.camTargetX = heroX + 40;
+
+                // Биолюминесцентные грибы (разгораются ярче, когда герой рядом!)
+                const mushroomPositions = [0.12, 0.28, 0.50, 0.72, 0.90];
                 mushroomPositions.forEach((nx, idx) => {
                     const mx = nx * w;
                     const my = riverY + 4;
-                    this.drawGlowingMushroom(ctx, mx, my, 0.8 + (idx % 3) * 0.25, idx % 2 === 0 ? '#38bdf8' : '#a78bfa', clockTime + idx);
+                    const dist = Math.abs(mx - heroX);
+                    const proximityBoost = Math.max(0, 1 - dist / 240) * 0.65;
+                    this.drawGlowingMushroom(ctx, mx, my, 0.85 + (idx % 3) * 0.25, idx % 2 === 0 ? '#38bdf8' : '#c084fc', clockTime + idx, proximityBoost);
                 });
-
-                // Камни-островки через реку, по которым прыгает герой
-                const stones = [
-                    { x: w * 0.16, y: riverY + 18, r: 34 },
-                    { x: w * 0.36, y: riverY + 26, r: 30 },
-                    { x: w * 0.58, y: riverY + 16, r: 32 },
-                    { x: w * 0.82, y: riverY + 22, r: 38 }
-                ];
 
                 stones.forEach(st => {
                     ctx.save();
-                    // Отражение камня в воде
                     ctx.fillStyle = 'rgba(4, 10, 24, 0.55)';
                     ctx.beginPath();
                     ctx.ellipse(st.x, st.y + 12, st.r * 0.95, 10, 0, 0, Math.PI * 2);
                     ctx.fill();
 
-                    // Сам камень
                     ctx.fillStyle = '#1e293b';
                     ctx.beginPath();
                     ctx.ellipse(st.x, st.y, st.r, 13, 0, Math.PI, Math.PI * 2);
                     ctx.fill();
-                    // Светящийся мох на камне
-                    ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+
+                    ctx.strokeStyle = 'rgba(52, 211, 153, 0.5)';
                     ctx.lineWidth = 2.5;
                     ctx.beginPath();
                     ctx.arc(st.x, st.y, st.r * 0.8, Math.PI * 1.15, Math.PI * 1.85);
@@ -1183,36 +1281,36 @@
                     ctx.restore();
                 });
 
-                // Анимация прыжков героя с камня на камень
-                const totalJumps = stones.length - 1;
-                const jumpProgressTotal = t * totalJumps;
-                const jumpIdx = Math.min(totalJumps - 1, Math.floor(jumpProgressTotal));
-                const localJumpT = jumpProgressTotal - jumpIdx;
+                // След движения (Motion Trail) в прыжке
+                if (this.isPlaying) {
+                    this.heroTrail.push({ x: heroX, y: heroY - 18, alpha: 0.45 });
+                    if (this.heroTrail.length > 10) this.heroTrail.shift();
+                }
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                this.heroTrail.forEach((tr, idx) => {
+                    tr.alpha *= 0.92;
+                    ctx.fillStyle = `rgba(251, 191, 36, ${tr.alpha * 0.35})`;
+                    ctx.beginPath();
+                    ctx.arc(tr.x, tr.y, 4 + idx * 0.5, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                ctx.restore();
 
-                // Звук каждого прыжка
-                this.triggerOnce(`s2_jump_${jumpIdx}`, () => this.sound.playJump());
-
-                const fromStone = stones[jumpIdx];
-                const toStone = stones[jumpIdx + 1];
-                const heroX = lerp(fromStone.x, toStone.x, localJumpT);
-                const arcHeight = 72;
-                const heroY = lerp(fromStone.y - 6, toStone.y - 6, localJumpT) - Math.sin(localJumpT * Math.PI) * arcHeight;
-
-                // Squash & Stretch в воздухе и при приземлении
                 const airStretch = Math.sin(localJumpT * Math.PI);
                 const squashX = 1 - airStretch * 0.16;
                 const squashY = 1 + airStretch * 0.2;
 
-                // Отражение героя и его фонаря в воде
+                // Отражение фонаря в реке
                 ctx.save();
-                ctx.globalAlpha = 0.25;
-                const reflY = riverY + (riverY - heroY) * 0.45 + 32;
-                const reflGlow = ctx.createRadialGradient(heroX, reflY, 2, heroX, reflY, 45);
-                reflGlow.addColorStop(0, 'rgba(251, 191, 36, 0.8)');
+                ctx.globalAlpha = 0.28;
+                const reflY = riverY + (riverY - heroY) * 0.45 + 34;
+                const reflGlow = ctx.createRadialGradient(heroX, reflY, 2, heroX, reflY, 52);
+                reflGlow.addColorStop(0, 'rgba(251, 191, 36, 0.85)');
                 reflGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
                 ctx.fillStyle = reflGlow;
                 ctx.beginPath();
-                ctx.arc(heroX, reflY, 45, 0, Math.PI * 2);
+                ctx.arc(heroX, reflY, 52, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.restore();
 
@@ -1223,13 +1321,12 @@
             // СЦЕНА 3: ТУМАННЫЙ ОВРАГ, КАМЕННЫЙ СТРАЖ И ВОЛШЕБНЫЙ МОСТ (23 - 35с)
             // ------------------------------------------------------------------------
             renderScene3_MistyRavineAndGuardian(ctx, w, h, t, clockTime) {
-                this.drawMountainLayer(ctx, w, h, 0.58, '#0b132b', 80, 0.0025, 0.8);
+                this.drawMountainLayer(ctx, w, h, 0.58, '#0b132b', 80, 0.0025, 0.8, true);
 
                 const groundY = h * 0.74;
                 const leftEdge = w * 0.34;
                 const rightEdge = w * 0.68;
 
-                // Левый и правый утесы оврага
                 ctx.fillStyle = '#070d1f';
                 ctx.beginPath();
                 ctx.moveTo(0, h);
@@ -1247,23 +1344,21 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // Древний спящий Каменный Страж на правом утесе
                 const guardianX = w * 0.78;
                 const guardianY = groundY;
                 const bridgeGrowth = smoothstep(0.35, 0.68, t);
                 this.drawStoneGuardian(ctx, guardianX, guardianY, bridgeGrowth, clockTime);
 
-                // Клубящийся туман в глубине оврага
+                // Многослойный клубящийся туман в глубине оврага
                 ctx.save();
-                const mistGrad = ctx.createLinearGradient(0, groundY - 10, 0, h);
-                mistGrad.addColorStop(0, 'rgba(148, 163, 184, 0.05)');
-                mistGrad.addColorStop(0.5, 'rgba(148, 163, 184, 0.22)');
-                mistGrad.addColorStop(1, 'rgba(30, 41, 59, 0.6)');
+                const mistGrad = ctx.createLinearGradient(0, groundY - 12, 0, h);
+                mistGrad.addColorStop(0, 'rgba(148, 163, 184, 0.04)');
+                mistGrad.addColorStop(0.5, 'rgba(148, 163, 184, 0.24)');
+                mistGrad.addColorStop(1, 'rgba(30, 41, 59, 0.65)');
                 ctx.fillStyle = mistGrad;
-                ctx.fillRect(leftEdge - 30, groundY, rightEdge - leftEdge + 60, h - groundY);
+                ctx.fillRect(leftEdge - 35, groundY, rightEdge - leftEdge + 70, h - groundY);
                 ctx.restore();
 
-                // Волна света от фонаря героя к стражу (t: 0.22 -> 0.42)
                 if (t > 0.22 && t < 0.52) {
                     this.triggerOnce('s3_bridge_magic', () => this.sound.playBridgeMagic());
                     const sparkT = (t - 0.22) / 0.30;
@@ -1272,25 +1367,24 @@
 
                     ctx.save();
                     ctx.globalCompositeOperation = 'lighter';
-                    const orb = ctx.createRadialGradient(sx, sy, 2, sx, sy, 32);
+                    const orb = ctx.createRadialGradient(sx, sy, 2, sx, sy, 34);
                     orb.addColorStop(0, '#ffffff');
                     orb.addColorStop(0.4, '#fcd34d');
                     orb.addColorStop(1, 'rgba(251, 191, 36, 0)');
                     ctx.fillStyle = orb;
                     ctx.beginPath();
-                    ctx.arc(sx, sy, 32, 0, Math.PI * 2);
+                    ctx.arc(sx, sy, 34, 0, Math.PI * 2);
                     ctx.fill();
                     ctx.restore();
                 }
 
-                // Вырастающий мост из светящихся золотисто-изумрудных лиан
                 if (bridgeGrowth > 0) {
                     ctx.save();
                     const currentBridgeEnd = lerp(leftEdge, rightEdge, bridgeGrowth);
                     ctx.strokeStyle = '#34d399';
                     ctx.lineWidth = 6;
                     ctx.shadowColor = '#fbbf24';
-                    ctx.shadowBlur = 16;
+                    ctx.shadowBlur = 18;
 
                     ctx.beginPath();
                     ctx.moveTo(leftEdge, groundY + 2);
@@ -1304,7 +1398,6 @@
                     }
                     ctx.stroke();
 
-                    // Светящиеся бутоны на мосту
                     for (let i = 1; i < 6; i++) {
                         const r = i / 6;
                         if (r <= bridgeGrowth) {
@@ -1312,26 +1405,27 @@
                             const fy = groundY + 2 + Math.sin(r * Math.PI) * 14;
                             ctx.fillStyle = '#fef08a';
                             ctx.beginPath();
-                            ctx.arc(fx, fy - 4, 3.5, 0, Math.PI * 2);
+                            ctx.arc(fx, fy - 4, 3.8, 0, Math.PI * 2);
                             ctx.fill();
                         }
                     }
                     ctx.restore();
                 }
 
-                // Движение героя: подходит к краю, делится светом, затем переходит по мосту
                 let heroX;
                 let walkCycle = 0;
                 if (t < 0.22) {
-                    heroX = lerp(w * 0.12, leftEdge - 28, t / 0.22);
+                    heroX = lerp(w * 0.14, leftEdge - 28, t / 0.22);
                     walkCycle = clockTime * 10;
                 } else if (t < 0.68) {
                     heroX = leftEdge - 28;
                 } else {
                     const crossT = (t - 0.68) / 0.32;
-                    heroX = lerp(leftEdge - 28, w * 0.90, crossT);
+                    heroX = lerp(leftEdge - 28, w * 0.88, crossT);
                     walkCycle = clockTime * 11;
                 }
+
+                this.camTargetX = t < 0.55 ? lerp(heroX, guardianX, 0.42) : heroX;
 
                 const bridgeSagOffset = (heroX > leftEdge && heroX < rightEdge)
                     ? Math.sin(((heroX - leftEdge) / (rightEdge - leftEdge)) * Math.PI) * 14
@@ -1346,16 +1440,14 @@
             // СЦЕНА 4: ВСТРЕЧА СО ЗВЕЗДОЧКОЙ И ПОДЪЕМ НА МАЯК (35 - 45с)
             // ------------------------------------------------------------------------
             renderScene4_FindingStarAndClimb(ctx, w, h, t, clockTime) {
-                this.drawMountainLayer(ctx, w, h, 0.62, '#0c1733', 65, 0.002, 2.2);
+                this.drawMountainLayer(ctx, w, h, 0.62, '#0c1733', 65, 0.002, 2.2, true);
 
                 const groundY = h * 0.76;
                 this.drawGroundHill(ctx, w, h, 0.76, '#060c1d');
 
-                // Силуэт маяка справа, к которому они поднимаются
                 const lhX = w * 0.80;
                 this.drawLighthouse(ctx, lhX, groundY, 1.05, 0, clockTime);
 
-                // Маленькая упавшая звездочка (сияющий комочек света с глазками)
                 const meetT = 0.42;
                 let starX = w * 0.46;
                 let starY = groundY - 18 + Math.sin(clockTime * 4) * 5;
@@ -1367,14 +1459,12 @@
                     heroX = lerp(w * 0.16, w * 0.39, approach);
                     walkCycle = clockTime * 10;
                 } else if (t < 0.58) {
-                    // Радостная встреча! Звездочка подпрыгивает вокруг героя
                     this.triggerOnce('s4_star_chime', () => this.sound.playStarChime());
                     const joyT = (t - meetT) / (0.58 - meetT);
                     heroX = w * 0.39;
                     starX = heroX + 26 + Math.sin(joyT * Math.PI * 2) * 10;
                     starY = groundY - 34 - Math.abs(Math.sin(joyT * Math.PI * 3)) * 22;
                 } else {
-                    // Вместе идут к подножию маяка
                     const climbT = (t - 0.58) / 0.42;
                     heroX = lerp(w * 0.39, lhX - 15, climbT);
                     starX = heroX + 22;
@@ -1382,32 +1472,32 @@
                     walkCycle = clockTime * 11;
                 }
 
+                this.camTargetX = lerp(heroX, starX, 0.5) + 40;
+
                 const heroY = groundY - Math.abs(Math.sin(walkCycle)) * 5;
                 this.drawHero(ctx, heroX, heroY, 1, 1, 1, clockTime, 1.1);
                 this.drawFallenStarCharacter(ctx, starX, starY, clockTime, 1.0);
-
                 this.drawForegroundGrass(ctx, w, h, 0.76, clockTime, 0);
             }
 
             // ------------------------------------------------------------------------
             // СЦЕНА 5: КУЛЬМИНАЦИЯ — ВСПЫШКА МАЯКА И ПРОБУЖДЕНИЕ ДОЛИНЫ (45 - 56с)
             // ------------------------------------------------------------------------
-            renderScene5_AwakeningFinale(ctx, w, h, t, clockTime, awakening) {
-                // Горы окрашиваются теплым золотисто-лазурным отблеском
+            renderScene5_AwakeningFinale(ctx, w, h, t, clockTime, awakening, isPortrait) {
                 const farColor = lerpColor('#0d1936', '#1e3263', awakening);
                 const nearColor = lerpColor('#091229', '#15254d', awakening);
-                this.drawMountainLayer(ctx, w, h, 0.62, farColor, 75, 0.0022, 0.4);
-                this.drawMountainLayer(ctx, w, h, 0.70, nearColor, 48, 0.0034, 1.9);
+                this.drawMountainLayer(ctx, w, h, 0.62, farColor, 78, 0.0022, 0.4, true);
+                this.drawMountainLayer(ctx, w, h, 0.70, nearColor, 48, 0.0034, 1.9, false);
 
                 const groundY = h * 0.76;
                 const lhX = w * 0.50;
+                this.camTargetX = lhX;
 
-                // В момент t = 0.18 звезда вспыхивает в линзе маяка!
                 if (t >= 0.18) {
                     this.triggerOnce('s5_ignition', () => this.sound.playLighthouseIgnition());
                 }
 
-                // Расходящаяся волна золотого света по всей долине
+                // Расходящаяся волна золотого света
                 if (t > 0.18 && t < 0.75) {
                     const waveT = (t - 0.18) / 0.57;
                     const maxR = Math.hypot(w, h);
@@ -1416,60 +1506,54 @@
 
                     ctx.save();
                     ctx.globalCompositeOperation = 'lighter';
-                    const ringGrad = ctx.createRadialGradient(lhX, beaconY, Math.max(0, waveR - 90), lhX, beaconY, waveR + 30);
+                    const ringGrad = ctx.createRadialGradient(lhX, beaconY, Math.max(0, waveR - 95), lhX, beaconY, waveR + 35);
                     ringGrad.addColorStop(0, 'rgba(251, 191, 36, 0)');
-                    ringGrad.addColorStop(0.7, `rgba(253, 224, 71, ${(1 - waveT) * 0.45})`);
+                    ringGrad.addColorStop(0.7, `rgba(253, 224, 71, ${(1 - waveT) * 0.48})`);
                     ringGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
                     ctx.fillStyle = ringGrad;
                     ctx.beginPath();
-                    ctx.arc(lhX, beaconY, waveR + 30, 0, Math.PI * 2);
+                    ctx.arc(lhX, beaconY, waveR + 35, 0, Math.PI * 2);
                     ctx.fill();
                     ctx.restore();
                 }
 
-                // Сияющий маяк в центре долины
                 this.drawLighthouse(ctx, lhX, groundY, 1.15, awakening, clockTime);
 
-                // Холм и распускающиеся ночные цветы
                 const hillColor = lerpColor('#060c1d', '#0f1e3d', awakening);
                 this.drawGroundHill(ctx, w, h, 0.76, hillColor);
 
-                // Расцветающие светящиеся цветы по всей долине
                 if (awakening > 0.05) {
-                    const flowerSpots = [0.14, 0.24, 0.35, 0.64, 0.75, 0.86];
+                    const flowerSpots = [0.22, 0.30, 0.38, 0.62, 0.70, 0.78];
                     flowerSpots.forEach((nx, i) => {
                         this.drawBloomingFlower(ctx, nx * w, groundY + 4, awakening, clockTime + i);
                     });
                 }
 
-                // Герой стоит рядом с маяком и счастливо смотрит на ожившее небо
                 this.drawHero(ctx, lhX - 58, groundY, 1, 1, 1, clockTime, 1.25);
                 this.drawForegroundGrass(ctx, w, h, 0.76, clockTime, awakening);
 
-                // Плавный финальный титр на звёздном небе: «Для Полины от Максима»
+                // Адаптивный финальный титр на звёздном небе (гарантированно помещается даже на узких экранах)
                 const titleAlpha = smoothstep(0.45, 0.72, t);
                 if (titleAlpha > 0.01) {
                     ctx.save();
                     const floatY = Math.sin(clockTime * 1.6) * 4;
-                    const titleY = h * 0.23 + floatY;
-                    const fontSize = Math.max(24, Math.min(46, w * 0.042));
+                    const titleY = h * 0.21 + floatY;
+                    const fontSize = isPortrait ? 31 : 44;
 
                     ctx.globalAlpha = titleAlpha;
                     ctx.textAlign = 'center';
                     ctx.textBaseline = 'middle';
 
-                    // Мягкое золотистое свечение вокруг титра
-                    ctx.shadowColor = 'rgba(251, 191, 36, 0.85)';
-                    ctx.shadowBlur = 22;
+                    ctx.shadowColor = 'rgba(251, 191, 36, 0.9)';
+                    ctx.shadowBlur = 24;
                     ctx.font = `italic 700 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
                     ctx.fillStyle = '#fef3c7';
-                    ctx.fillText('Для Полины от Максима ✨', w * 0.5, titleY);
+                    ctx.fillText('Для Златы от Максима ✨', lhX, titleY);
 
-                    // Тонкая декоративная звёздная линия под надписью
-                    ctx.shadowBlur = 10;
+                    ctx.shadowBlur = 12;
                     ctx.font = `500 ${Math.round(fontSize * 0.52)}px "Cormorant Garamond", Georgia, serif`;
-                    ctx.fillStyle = 'rgba(253, 224, 71, 0.85)';
-                    ctx.fillText('✦  Пусть твой свет всегда сияет ярко  ✦', w * 0.5, titleY + fontSize * 0.95);
+                    ctx.fillStyle = 'rgba(253, 224, 71, 0.9)';
+                    ctx.fillText('✦  Пусть твой свет всегда сияет ярко  ✦', lhX, titleY + fontSize * 0.98);
                     ctx.restore();
                 }
             }
@@ -1477,23 +1561,20 @@
             // ========================================================================
             // ДЕТАЛИЗИРОВАННЫЕ ОБЪЕКТЫ И ПЕРСОНАЖИ
             // ========================================================================
-
-            // Главный герой — маленький лесной дух-фонарщик с ушками и шарфом
             drawHero(ctx, x, y, facing, scaleX, scaleY, clockTime, lanternPower = 1.0) {
-                // Обновляем физику шарфа
                 const neckX = x - facing * 4;
                 const neckY = y - 24 * scaleY;
-                this.scarf.update(neckX, neckY, facing, clockTime, 1.1);
+                this.scarf.update(neckX, neckY, facing, clockTime, 1.15);
                 this.scarf.draw(ctx);
 
                 ctx.save();
                 ctx.translate(x, y);
                 ctx.scale(facing * scaleX, scaleY);
 
-                // Мягкая тень на земле
-                ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+                // Тень
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
                 ctx.beginPath();
-                ctx.ellipse(0, 2, 14, 4, 0, 0, Math.PI * 2);
+                ctx.ellipse(0, 2, 15, 4.5, 0, 0, Math.PI * 2);
                 ctx.fill();
 
                 // Лапки
@@ -1503,10 +1584,11 @@
                 ctx.roundRect(2, -8, 5, 8, 2.5);
                 ctx.fill();
 
-                // Тельце-плащик (округлый силуэт)
-                const bodyGrad = ctx.createLinearGradient(0, -34, 0, -4);
-                bodyGrad.addColorStop(0, '#334155');
-                bodyGrad.addColorStop(1, '#1e293b');
+                // Плащ с мягким контурным светом от фонаря
+                const bodyGrad = ctx.createLinearGradient(-12, -34, 14, -4);
+                bodyGrad.addColorStop(0, '#1e293b');
+                bodyGrad.addColorStop(0.65, '#334155');
+                bodyGrad.addColorStop(1, '#64748b');
                 ctx.fillStyle = bodyGrad;
                 ctx.beginPath();
                 ctx.moveTo(-13, -5);
@@ -1515,7 +1597,7 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // Остроконечные ушки духа
+                // Ушки
                 ctx.fillStyle = '#1e293b';
                 ctx.beginPath();
                 ctx.moveTo(-8, -29);
@@ -1531,11 +1613,11 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // Светящиеся глаза (с периодическим морганием)
+                // Глаза с морганием
                 const blink = Math.sin(clockTime * 1.7) > 0.96;
                 ctx.fillStyle = '#fef08a';
                 ctx.shadowColor = '#fde047';
-                ctx.shadowBlur = 8;
+                ctx.shadowBlur = 9;
                 if (blink) {
                     ctx.fillRect(2, -23, 5, 1.5);
                     ctx.fillRect(9, -23, 4, 1.5);
@@ -1547,25 +1629,24 @@
                 }
                 ctx.shadowBlur = 0;
 
-                // Посох и светящийся фонарик в руке
+                // Посох и стеклянный фонарик с живым огоньком
                 const lanternX = 18;
                 const lanternY = -20 + Math.sin(clockTime * 5) * 1.8;
 
-                ctx.strokeStyle = '#78350f';
-                ctx.lineWidth = 2.2;
+                ctx.strokeStyle = '#92400e';
+                ctx.lineWidth = 2.3;
                 ctx.beginPath();
                 ctx.moveTo(8, -16);
                 ctx.lineTo(lanternX, lanternY - 5);
                 ctx.stroke();
 
-                // Ореол света от фонаря
                 ctx.save();
                 ctx.globalCompositeOperation = 'lighter';
-                const pulse = 1 + Math.sin(clockTime * 6) * 0.08;
-                const glowRadius = 56 * lanternPower * pulse;
+                const pulse = 1 + Math.sin(clockTime * 6) * 0.09;
+                const glowRadius = 64 * lanternPower * pulse;
                 const glow = ctx.createRadialGradient(lanternX, lanternY, 2, lanternX, lanternY, glowRadius);
-                glow.addColorStop(0, 'rgba(254, 249, 195, 0.95)');
-                glow.addColorStop(0.3, 'rgba(251, 191, 36, 0.42)');
+                glow.addColorStop(0, 'rgba(255, 251, 235, 0.98)');
+                glow.addColorStop(0.28, 'rgba(251, 191, 36, 0.45)');
                 glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
                 ctx.fillStyle = glow;
                 ctx.beginPath();
@@ -1573,28 +1654,25 @@
                 ctx.fill();
                 ctx.restore();
 
-                // Корпус фонарика
-                ctx.fillStyle = '#fef3c7';
+                ctx.fillStyle = '#fef9c3';
                 ctx.beginPath();
-                ctx.arc(lanternX, lanternY, 4.2, 0, Math.PI * 2);
+                ctx.arc(lanternX, lanternY, 4.4, 0, Math.PI * 2);
                 ctx.fill();
 
                 ctx.restore();
             }
 
-            // Упавшая звездочка-персонаж
             drawFallenStarCharacter(ctx, x, y, clockTime, scale = 1) {
                 ctx.save();
                 ctx.translate(x, y);
                 ctx.scale(scale, scale);
 
-                // Сияние
                 ctx.save();
                 ctx.globalCompositeOperation = 'lighter';
-                const r = 44 + Math.sin(clockTime * 7) * 6;
+                const r = 48 + Math.sin(clockTime * 7) * 7;
                 const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, r);
                 glow.addColorStop(0, 'rgba(255, 255, 255, 1)');
-                glow.addColorStop(0.35, 'rgba(253, 224, 71, 0.65)');
+                glow.addColorStop(0.35, 'rgba(253, 224, 71, 0.68)');
                 glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
                 ctx.fillStyle = glow;
                 ctx.beginPath();
@@ -1602,11 +1680,10 @@
                 ctx.fill();
                 ctx.restore();
 
-                // Четырехлучевая форма звездочки
                 ctx.fillStyle = '#fef9c3';
                 ctx.beginPath();
                 const spikes = 4;
-                const outerR = 13;
+                const outerR = 13.5;
                 const innerR = 5.5;
                 for (let i = 0; i < spikes * 2; i++) {
                     const rad = i % 2 === 0 ? outerR : innerR;
@@ -1619,7 +1696,6 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // Милые глазки-точки
                 ctx.fillStyle = '#1e293b';
                 ctx.beginPath();
                 ctx.arc(-2.5, -1, 1.3, 0, Math.PI * 2);
@@ -1629,51 +1705,48 @@
                 ctx.restore();
             }
 
-            // Маяк (спящий или сияющий с вращающимися лучами)
             drawLighthouse(ctx, x, baseY, scale, lightPower, clockTime) {
                 ctx.save();
                 ctx.translate(x, baseY);
                 ctx.scale(scale, scale);
 
-                // Вращающиеся лучи света в финале
+                // God rays (объёмные световые лучи маяка)
                 if (lightPower > 0.02) {
                     ctx.save();
                     ctx.globalCompositeOperation = 'lighter';
                     const beamY = -152;
-                    const sweep = Math.sin(clockTime * 0.9) * 0.25;
+                    const sweep = Math.sin(clockTime * 0.85) * 0.24;
 
                     [-1, 1].forEach(dir => {
                         ctx.save();
                         ctx.translate(0, beamY);
                         ctx.rotate(dir * sweep);
-                        const beamGrad = ctx.createLinearGradient(0, 0, dir * 520, -60);
-                        beamGrad.addColorStop(0, `rgba(254, 243, 199, ${0.75 * lightPower})`);
-                        beamGrad.addColorStop(0.5, `rgba(251, 191, 36, ${0.28 * lightPower})`);
+                        const beamGrad = ctx.createLinearGradient(0, 0, dir * 560, -70);
+                        beamGrad.addColorStop(0, `rgba(254, 243, 199, ${0.8 * lightPower})`);
+                        beamGrad.addColorStop(0.5, `rgba(251, 191, 36, ${0.3 * lightPower})`);
                         beamGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
                         ctx.fillStyle = beamGrad;
                         ctx.beginPath();
                         ctx.moveTo(0, -8);
-                        ctx.lineTo(dir * 540, -135);
-                        ctx.lineTo(dir * 540, 55);
+                        ctx.lineTo(dir * 580, -145);
+                        ctx.lineTo(dir * 580, 60);
                         ctx.lineTo(0, 8);
                         ctx.closePath();
                         ctx.fill();
                         ctx.restore();
                     });
 
-                    // Мощное ядро света на вершине маяка
-                    const coreGlow = ctx.createRadialGradient(0, beamY, 4, 0, beamY, 110 * lightPower);
+                    const coreGlow = ctx.createRadialGradient(0, beamY, 4, 0, beamY, 120 * lightPower);
                     coreGlow.addColorStop(0, '#ffffff');
-                    coreGlow.addColorStop(0.35, `rgba(253, 224, 71, ${0.85 * lightPower})`);
+                    coreGlow.addColorStop(0.35, `rgba(253, 224, 71, ${0.88 * lightPower})`);
                     coreGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
                     ctx.fillStyle = coreGlow;
                     ctx.beginPath();
-                    ctx.arc(0, beamY, 110 * lightPower, 0, Math.PI * 2);
+                    ctx.arc(0, beamY, 120 * lightPower, 0, Math.PI * 2);
                     ctx.fill();
                     ctx.restore();
                 }
 
-                // Башня маяка
                 const towerGrad = ctx.createLinearGradient(-24, 0, 24, 0);
                 towerGrad.addColorStop(0, lightPower > 0.2 ? '#334155' : '#0f172a');
                 towerGrad.addColorStop(0.5, lightPower > 0.2 ? '#475569' : '#1e293b');
@@ -1688,15 +1761,12 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // Смотровой балкончик
                 ctx.fillStyle = '#090f1f';
                 ctx.fillRect(-19, -138, 38, 6);
 
-                // Фонарная комната (линза)
                 ctx.fillStyle = lightPower > 0.1 ? '#fef08a' : '#1e293b';
                 ctx.fillRect(-11, -162, 22, 24);
 
-                // Остроконечная крыша маяка
                 ctx.fillStyle = '#090f1f';
                 ctx.beginPath();
                 ctx.moveTo(-15, -162);
@@ -1708,12 +1778,10 @@
                 ctx.restore();
             }
 
-            // Каменный страж у оврага
             drawStoneGuardian(ctx, x, y, awakening, clockTime) {
                 ctx.save();
                 ctx.translate(x, y);
 
-                // Массивный силуэт из валунов
                 ctx.fillStyle = '#1e293b';
                 ctx.beginPath();
                 ctx.arc(0, -28, 32, Math.PI, Math.PI * 2);
@@ -1722,21 +1790,19 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // Голова стража
                 ctx.fillStyle = '#334155';
                 ctx.beginPath();
                 ctx.roundRect(-18, -72, 36, 32, 12);
                 ctx.fill();
 
-                // Рунические глаза стража загораются теплым светом, когда герой делится огнем
                 if (awakening > 0.05) {
                     ctx.save();
                     ctx.fillStyle = `rgba(253, 224, 71, ${awakening})`;
                     ctx.shadowColor = '#fbbf24';
-                    ctx.shadowBlur = 12 * awakening;
+                    ctx.shadowBlur = 14 * awakening;
                     ctx.beginPath();
-                    ctx.arc(-7, -56, 3, 0, Math.PI * 2);
-                    ctx.arc(7, -56, 3, 0, Math.PI * 2);
+                    ctx.arc(-7, -56, 3.2, 0, Math.PI * 2);
+                    ctx.arc(7, -56, 3.2, 0, Math.PI * 2);
                     ctx.fill();
                     ctx.restore();
                 }
@@ -1744,31 +1810,28 @@
                 ctx.restore();
             }
 
-            drawGlowingMushroom(ctx, x, y, scale, color, phase) {
+            drawGlowingMushroom(ctx, x, y, scale, color, phase, boost = 0) {
                 ctx.save();
                 ctx.translate(x, y);
                 ctx.scale(scale, scale);
 
-                // Ножка
                 ctx.fillStyle = '#cbd5e1';
                 ctx.beginPath();
                 ctx.roundRect(-3, -18, 6, 18, 3);
                 ctx.fill();
 
-                // Свечение шляпки
-                const pulse = 0.8 + 0.2 * Math.sin(phase * 3);
+                const pulse = 0.85 + 0.2 * Math.sin(phase * 3) + boost;
                 ctx.save();
                 ctx.globalCompositeOperation = 'lighter';
-                const glow = ctx.createRadialGradient(0, -20, 2, 0, -20, 28 * pulse);
+                const glow = ctx.createRadialGradient(0, -20, 2, 0, -20, 30 * pulse);
                 glow.addColorStop(0, color);
                 glow.addColorStop(1, 'rgba(0,0,0,0)');
                 ctx.fillStyle = glow;
                 ctx.beginPath();
-                ctx.arc(0, -20, 28 * pulse, 0, Math.PI * 2);
+                ctx.arc(0, -20, 30 * pulse, 0, Math.PI * 2);
                 ctx.fill();
                 ctx.restore();
 
-                // Шляпка
                 ctx.fillStyle = color;
                 ctx.beginPath();
                 ctx.arc(0, -17, 13, Math.PI, Math.PI * 2);
@@ -1781,25 +1844,25 @@
             drawBloomingFlower(ctx, x, y, bloom, phase) {
                 ctx.save();
                 ctx.translate(x, y);
-                const stemH = 24 * bloom;
+                const stemH = 26 * bloom;
                 ctx.strokeStyle = '#34d399';
-                ctx.lineWidth = 2.2;
+                ctx.lineWidth = 2.3;
                 ctx.beginPath();
                 ctx.moveTo(0, 0);
                 ctx.quadraticCurveTo(Math.sin(phase * 2) * 4, -stemH * 0.5, 0, -stemH);
                 ctx.stroke();
 
                 if (bloom > 0.3) {
-                    const r = 7 * bloom;
+                    const r = 7.5 * bloom;
                     ctx.save();
                     ctx.translate(0, -stemH);
                     ctx.globalCompositeOperation = 'lighter';
-                    const glow = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 3);
-                    glow.addColorStop(0, 'rgba(254, 240, 138, 0.9)');
+                    const glow = ctx.createRadialGradient(0, 0, 1, 0, 0, r * 3.2);
+                    glow.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
                     glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
                     ctx.fillStyle = glow;
                     ctx.beginPath();
-                    ctx.arc(0, 0, r * 3, 0, Math.PI * 2);
+                    ctx.arc(0, 0, r * 3.2, 0, Math.PI * 2);
                     ctx.fill();
 
                     ctx.fillStyle = '#fef08a';
@@ -1814,19 +1877,34 @@
                 ctx.restore();
             }
 
-            drawMountainLayer(ctx, w, h, baseRatio, color, amp, freq, seed) {
+            drawMountainLayer(ctx, w, h, baseRatio, color, amp, freq, seed, hasSnowCaps = false) {
                 ctx.fillStyle = color;
                 ctx.beginPath();
                 ctx.moveTo(0, h);
+                const pts = [];
                 for (let x = 0; x <= w + 40; x += 40) {
                     const y = h * baseRatio
                         - Math.abs(Math.sin(x * freq + seed)) * amp
                         - Math.cos(x * freq * 2.1 - seed) * (amp * 0.35);
+                    pts.push({ x, y });
                     ctx.lineTo(x, y);
                 }
                 ctx.lineTo(w, h);
                 ctx.closePath();
                 ctx.fill();
+
+                if (hasSnowCaps) {
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(186, 230, 253, 0.14)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    pts.forEach((p, i) => {
+                        if (i === 0) ctx.moveTo(p.x, p.y + 1);
+                        else ctx.lineTo(p.x, p.y + 1);
+                    });
+                    ctx.stroke();
+                    ctx.restore();
+                }
             }
 
             drawForestSilhouettes(ctx, w, h, baseYRatio, color, offset, count) {
@@ -1834,12 +1912,12 @@
                 const spacing = (w + 200) / count;
                 for (let i = 0; i < count; i++) {
                     const tx = ((i * spacing - offset) % (w + 200) + (w + 200)) % (w + 200) - 100;
-                    const th = 90 + (i % 4) * 32;
+                    const th = 95 + (i % 4) * 34;
                     const baseY = h * baseYRatio;
                     ctx.beginPath();
-                    ctx.moveTo(tx - 24, baseY + 20);
+                    ctx.moveTo(tx - 26, baseY + 20);
                     ctx.lineTo(tx, baseY - th);
-                    ctx.lineTo(tx + 24, baseY + 20);
+                    ctx.lineTo(tx + 26, baseY + 20);
                     ctx.closePath();
                     ctx.fill();
                 }
@@ -1857,7 +1935,7 @@
                 ctx.lineWidth = 2;
                 ctx.lineCap = 'round';
                 for (const b of this.grassBlades) {
-                    const gx = b.nx * w;
+                    const gx = b.x;
                     if (gapStart > 0 && gx > gapStart - 8 && gx < gapEnd + 8) continue;
                     const sway = Math.sin(clockTime * 2.4 + b.phase) * 6 + b.lean;
                     ctx.beginPath();
@@ -1868,27 +1946,41 @@
                 ctx.restore();
             }
 
-            drawFireflies(ctx, w, h, clockTime, awakening) {
+            drawFirefliesAndBokeh(ctx, sw, sh, clockTime, awakening) {
                 ctx.save();
                 ctx.globalCompositeOperation = 'lighter';
+
+                // Светлячки
                 for (const f of this.fireflies) {
-                    const x = ((f.nx + clockTime * f.speedX) % 1 + 1) % 1 * w;
-                    const y = (f.ny + Math.sin(clockTime * 1.5 + f.phase) * 0.03) * h;
+                    const x = ((f.nx + clockTime * f.speedX) % 1 + 1) % 1 * sw;
+                    const y = (f.ny + Math.sin(clockTime * 1.5 + f.phase) * 0.03) * sh;
                     const pulse = 0.35 + 0.65 * Math.sin(clockTime * 3.2 + f.phase);
                     const r = f.radius * (2.6 + awakening * 1.4);
 
                     const grad = ctx.createRadialGradient(x, y, 0.5, x, y, r * 2.2);
-                    grad.addColorStop(0, `hsla(${f.hue}, 100%, 80%, ${pulse})`);
+                    grad.addColorStop(0, `hsla(${f.hue}, 100%, 82%, ${pulse})`);
                     grad.addColorStop(1, `hsla(${f.hue}, 100%, 50%, 0)`);
                     ctx.fillStyle = grad;
                     ctx.beginPath();
                     ctx.arc(x, y, r * 2.2, 0, Math.PI * 2);
                     ctx.fill();
                 }
+
+                // Мягкие боке-блики на переднем плане
+                for (const b of this.bokehParticles) {
+                    const x = ((b.nx + clockTime * b.speedX) % 1 + 1) % 1 * sw;
+                    const y = (b.ny + Math.cos(clockTime * 0.8 + b.phase) * 0.025) * sh;
+                    const alpha = (0.04 + awakening * 0.04) * (0.6 + 0.4 * Math.sin(clockTime * 1.8 + b.phase));
+                    ctx.fillStyle = `hsla(${b.hue}, 95%, 72%, ${alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(x, y, b.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
                 ctx.restore();
             }
 
-            drawSceneTransitions(ctx, w, h, localTime, duration, sceneId) {
+            drawSceneTransitions(ctx, sw, sh, localTime, duration, sceneId) {
                 let fadeAlpha = 0;
                 const fadeTime = 0.75;
                 if (localTime < fadeTime) {
@@ -1898,20 +1990,19 @@
                 }
                 if (fadeAlpha > 0.005) {
                     ctx.fillStyle = `rgba(4, 7, 20, ${fadeAlpha})`;
-                    ctx.fillRect(0, 0, w, h);
+                    ctx.fillRect(0, 0, sw, sh);
                 }
             }
 
-            drawVignette(ctx, w, h) {
-                const vig = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.34, w / 2, h / 2, Math.max(w, h) * 0.72);
+            drawVignette(ctx, sw, sh) {
+                const vig = ctx.createRadialGradient(sw / 2, sh / 2, Math.min(sw, sh) * 0.34, sw / 2, sh / 2, Math.max(sw, sh) * 0.74);
                 vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-                vig.addColorStop(1, 'rgba(2, 4, 12, 0.58)');
+                vig.addColorStop(1, 'rgba(2, 4, 12, 0.56)');
                 ctx.fillStyle = vig;
-                ctx.fillRect(0, 0, w, h);
+                ctx.fillRect(0, 0, sw, sh);
             }
         }
 
-        // Утилита плавной интерполяции HEX-цветов
         function lerpColor(hexA, hexB, t) {
             const parse = (hex) => {
                 const clean = hex.replace('#', '');
@@ -1929,7 +2020,6 @@
             return `rgb(${r}, ${g}, ${b})`;
         }
 
-        // Запуск движка после полной загрузки окна
         window.addEventListener('load', () => {
             const movie = new MovieEngine();
             movie.startLoop();
