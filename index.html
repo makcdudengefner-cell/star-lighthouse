@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#050814">
     <title>Последняя звезда маяка — 2D Анимационный мультфильм</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,12 +22,22 @@
             margin: 0;
             padding: 0;
             width: 100%;
+            height: 100%;
             height: 100dvh;
             overflow: hidden;
             overscroll-behavior: none;
             touch-action: none;
             background-color: #050814;
             font-family: 'Inter', sans-serif;
+            -webkit-text-size-adjust: 100%;
+        }
+        /* Контейнер canvas на весь экран */
+        #canvasWrap {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
         }
         canvas {
             display: block;
@@ -37,11 +48,9 @@
         .font-story {
             font-family: 'Cormorant Garamond', Georgia, serif;
         }
-        /* Плавное появление элементов интерфейса */
         .fade-transition {
             transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
         }
-        /* Стилизация ползунка прогресса с крупной touch-зоной */
         .timeline-track {
             cursor: pointer;
             position: relative;
@@ -52,7 +61,6 @@
         .timeline-track:active .timeline-thumb {
             transform: translate(-50%, -50%) scale(1.35);
         }
-        /* Анимация пульсации кнопки старта */
         @keyframes pulseGlow {
             0%, 100% { box-shadow: 0 0 25px rgba(251, 191, 36, 0.35), inset 0 0 12px rgba(251, 191, 36, 0.2); }
             50% { box-shadow: 0 0 44px rgba(251, 191, 36, 0.7), inset 0 0 18px rgba(251, 191, 36, 0.38); }
@@ -60,40 +68,55 @@
         .btn-glow {
             animation: pulseGlow 3s infinite ease-in-out;
         }
-        /* Учёт безопасных зон (notch / home indicator) на мобильных устройствах */
+        /* Безопасные зоны для iPhone (notch / Dynamic Island / home indicator) */
         .safe-top {
             padding-top: max(0.75rem, env(safe-area-inset-top));
         }
         .safe-bottom-controls {
-            bottom: max(0.65rem, env(safe-area-inset-bottom));
+            bottom: max(0.65rem, env(safe-area-inset-bottom, 0px));
         }
         .safe-bottom-subtitles {
-            bottom: calc(max(0.65rem, env(safe-area-inset-bottom)) + 3.85rem);
+            bottom: calc(max(0.65rem, env(safe-area-inset-bottom, 0px)) + 3.85rem);
+        }
+        .safe-left {
+            left: max(0px, env(safe-area-inset-left, 0px));
+        }
+        .safe-right {
+            right: max(0px, env(safe-area-inset-right, 0px));
+        }
+        @media (max-height: 480px) {
+            .safe-bottom-subtitles {
+                bottom: calc(max(0.4rem, env(safe-area-inset-bottom, 0px)) + 3.2rem);
+            }
+            .safe-bottom-controls {
+                bottom: max(0.35rem, env(safe-area-inset-bottom, 0px));
+            }
         }
     </style>
 </head>
 <body class="relative w-screen h-[100dvh] overflow-hidden bg-[#050814] text-slate-100">
 
-    <!-- Основной холст мультфильма -->
-    <canvas id="movieCanvas"></canvas>
+    <div id="canvasWrap">
+        <canvas id="movieCanvas"></canvas>
+    </div>
 
-    <!-- Верхние и нижние кинематографические полосы (Letterbox) -->
-    <div id="letterboxTop" class="pointer-events-none fixed top-0 left-0 w-full h-7 sm:h-11 bg-gradient-to-b from-black/85 to-transparent z-10"></div>
-    <div id="letterboxBottom" class="pointer-events-none fixed bottom-0 left-0 w-full h-24 sm:h-28 bg-gradient-to-t from-black/95 via-black/50 to-transparent z-10"></div>
+    <!-- Кинематографические полосы с учётом safe-area по бокам -->
+    <div id="letterboxTop" class="pointer-events-none fixed top-0 left-0 right-0 h-7 sm:h-11 bg-gradient-to-b from-black/85 to-transparent z-10 safe-left safe-right"></div>
+    <div id="letterboxBottom" class="pointer-events-none fixed bottom-0 left-0 right-0 h-24 sm:h-28 bg-gradient-to-t from-black/95 via-black/50 to-transparent z-10 safe-left safe-right"></div>
 
     <!-- Стартовый экран -->
-    <div id="startOverlay" class="fixed inset-0 z-30 flex flex-col items-center justify-center bg-[#050814]/82 backdrop-blur-md px-5 sm:px-8 text-center fade-transition overflow-y-auto">
+    <div id="startOverlay" class="fixed inset-0 z-30 flex flex-col items-center justify-center bg-[#050814]/82 backdrop-blur-md px-4 sm:px-8 text-center fade-transition overflow-y-auto safe-top safe-bottom-controls">
         <div class="max-w-xl w-full flex flex-col items-center py-6">
             <div class="mb-3 inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-500/10 border border-amber-400/25 text-amber-300/90 text-[11px] sm:text-xs tracking-widest uppercase">
                 <span>✦</span> Интерактивный 2D-мультфильм <span>✦</span>
             </div>
-            <h1 class="font-story text-[clamp(2.2rem,6vw,3.9rem)] leading-tight font-bold text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-200 to-amber-500/85 drop-shadow-sm mb-2 tracking-wide">
+            <h1 class="font-story text-[clamp(2rem,6vw,3.9rem)] leading-tight font-bold text-transparent bg-clip-text bg-gradient-to-b from-amber-100 via-amber-200 to-amber-500/85 drop-shadow-sm mb-2 tracking-wide">
                 Последняя звезда маяка
             </h1>
-            <p class="font-story italic text-[clamp(1.25rem,3.5vw,1.65rem)] text-amber-200 mb-3 tracking-wide drop-shadow-[0_0_16px_rgba(251,191,36,0.5)]">
+            <p class="font-story italic text-[clamp(1.15rem,3.5vw,1.65rem)] text-amber-200 mb-3 tracking-wide drop-shadow-[0_0_16px_rgba(251,191,36,0.5)]">
                 Для Златы от Максима ✨
             </p>
-            <p class="font-story italic text-[clamp(1.05rem,2.8vw,1.3rem)] text-slate-300/90 mb-7 max-w-md leading-relaxed">
+            <p class="font-story italic text-[clamp(0.95rem,2.8vw,1.3rem)] text-slate-300/90 mb-6 max-w-md leading-relaxed">
                 Сказка о маленьком лесном фонарщике, который отправился сквозь спящий лес, чтобы вернуть свет забытой долине.
             </p>
             <button id="btnStart" class="btn-glow group relative inline-flex items-center justify-center gap-3 min-h-[52px] px-7 sm:px-9 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 font-semibold text-base sm:text-lg tracking-wide hover:from-amber-400 hover:to-amber-300 active:scale-95 transition-all cursor-pointer">
@@ -102,26 +125,26 @@
                 </svg>
                 <span>Смотреть мультфильм</span>
             </button>
-            <p class="mt-5 text-[11px] sm:text-xs text-slate-400/85 flex items-center justify-center gap-1.5 max-w-sm">
+            <p class="mt-5 text-[10px] sm:text-xs text-slate-400/85 flex items-center justify-center gap-1.5 max-w-sm leading-snug">
                 <svg class="w-4 h-4 shrink-0 text-amber-400/80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
                 </svg>
-                <span>Включите звук — живая музыка и звуки природы генерируются в реальном времени</span>
+                <span>Включите звук — музыка и звуки природы генерируются в реальном времени</span>
             </p>
         </div>
     </div>
 
-    <!-- Финальный экран после завершения истории -->
-    <div id="endOverlay" class="hidden opacity-0 fixed inset-0 z-30 flex flex-col items-center justify-center bg-[#050814]/75 backdrop-blur-sm px-5 text-center fade-transition">
-        <div class="max-w-lg w-full flex flex-col items-center p-6 sm:p-8 rounded-3xl bg-slate-950/80 border border-amber-300/25 shadow-2xl">
+    <!-- Финальный экран -->
+    <div id="endOverlay" class="hidden opacity-0 fixed inset-0 z-30 flex flex-col items-center justify-center bg-[#050814]/75 backdrop-blur-sm px-4 text-center fade-transition safe-top safe-bottom-controls overflow-y-auto">
+        <div class="max-w-lg w-full flex flex-col items-center p-5 sm:p-8 rounded-3xl bg-slate-950/80 border border-amber-300/25 shadow-2xl my-auto">
             <div class="text-amber-300 text-xl sm:text-2xl mb-2">✦ ✦ ✦</div>
-            <h2 class="font-story text-[clamp(1.9rem,5vw,3rem)] leading-tight font-bold text-amber-100 mb-2">
+            <h2 class="font-story text-[clamp(1.7rem,5vw,3rem)] leading-tight font-bold text-amber-100 mb-2">
                 Свет вернулся в долину
             </h2>
-            <p class="font-story italic text-[clamp(1.25rem,3.5vw,1.6rem)] text-amber-200 mb-4 drop-shadow-[0_0_14px_rgba(251,191,36,0.45)]">
+            <p class="font-story italic text-[clamp(1.15rem,3.5vw,1.6rem)] text-amber-200 mb-4 drop-shadow-[0_0_14px_rgba(251,191,36,0.45)]">
                 Для Златы от Максима ✨
             </p>
-            <p class="font-story italic text-[clamp(1.05rem,2.6vw,1.25rem)] text-slate-300 mb-7 leading-relaxed">
+            <p class="font-story italic text-[clamp(0.95rem,2.6vw,1.25rem)] text-slate-300 mb-6 leading-relaxed">
                 «Даже самый маленький огонёк способен разбудить целое небо, если им поделиться».
             </p>
             <button id="btnReplay" class="btn-glow inline-flex items-center justify-center gap-2.5 min-h-[48px] px-7 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 font-semibold text-base hover:from-amber-400 hover:to-amber-300 active:scale-95 transition-all cursor-pointer">
@@ -133,17 +156,16 @@
         </div>
     </div>
 
-    <!-- Субтитры мультфильма (адаптивный размер шрифта и отступ от safe-area) -->
-    <div id="subtitleContainer" class="pointer-events-none fixed safe-bottom-subtitles left-0 w-full z-20 flex justify-center px-3 sm:px-6">
-        <div id="subtitleBox" class="opacity-0 transform translate-y-2 transition-all duration-500 max-w-2xl px-4 sm:px-6 py-2 sm:py-2.5 rounded-2xl bg-slate-950/70 backdrop-blur-md border border-white/10 shadow-lg text-center">
-            <p id="subtitleText" class="font-story text-[clamp(1.05rem,3vw,1.55rem)] text-amber-50/95 tracking-wide leading-snug"></p>
+    <!-- Субтитры -->
+    <div id="subtitleContainer" class="pointer-events-none fixed safe-bottom-subtitles left-0 w-full z-20 flex justify-center px-3 sm:px-6 safe-left safe-right">
+        <div id="subtitleBox" class="opacity-0 transform translate-y-2 transition-all duration-500 max-w-2xl px-3.5 sm:px-6 py-2 sm:py-2.5 rounded-2xl bg-slate-950/70 backdrop-blur-md border border-white/10 shadow-lg text-center">
+            <p id="subtitleText" class="font-story text-[clamp(0.95rem,3vw,1.55rem)] text-amber-50/95 tracking-wide leading-snug"></p>
         </div>
     </div>
 
-    <!-- Нижняя панель управления плеером (крупные touch-цели >= 44px для смартфонов) -->
-    <div id="playerControls" class="fixed safe-bottom-controls left-1/2 -translate-x-1/2 z-20 w-[95%] max-w-3xl px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-2xl bg-slate-950/80 backdrop-blur-md border border-white/15 shadow-xl flex items-center gap-1.5 sm:gap-3 opacity-95 hover:opacity-100 transition-opacity">
-        <!-- Пауза / Воспроизведение -->
-        <button id="btnPlayPause" aria-label="Пауза или продолжить" title="Пауза / Продолжить" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-amber-200 hover:bg-white/10 active:scale-95 transition cursor-pointer">
+    <!-- Нижняя панель управления -->
+    <div id="playerControls" class="fixed safe-bottom-controls left-1/2 -translate-x-1/2 z-20 w-[96%] max-w-3xl px-1.5 sm:px-4 py-1 sm:py-1.5 rounded-2xl bg-slate-950/85 backdrop-blur-md border border-white/15 shadow-xl flex items-center gap-1 sm:gap-3 opacity-95 hover:opacity-100 transition-opacity">
+        <button id="btnPlayPause" aria-label="Пауза или продолжить" title="Пауза / Продолжить" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-amber-200 hover:bg-white/10 active:scale-95 transition cursor-pointer shrink-0">
             <svg id="iconPause" class="w-5 h-5 fill-current" viewBox="0 0 24 24">
                 <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z"/>
             </svg>
@@ -152,33 +174,28 @@
             </svg>
         </button>
 
-        <!-- Перезапуск -->
-        <button id="btnRestart" aria-label="Сначала" title="Сначала" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-300 hover:text-amber-200 hover:bg-white/10 active:scale-95 transition cursor-pointer">
+        <button id="btnRestart" aria-label="Сначала" title="Сначала" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-300 hover:text-amber-200 hover:bg-white/10 active:scale-95 transition cursor-pointer shrink-0">
             <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
             </svg>
         </button>
 
-        <!-- Индикатор текущей сцены -->
         <span id="sceneBadge" class="hidden md:inline-block text-xs font-medium text-amber-300/85 bg-amber-400/10 border border-amber-400/20 px-2.5 py-1 rounded-lg whitespace-nowrap">
             Сцена 1/5
         </span>
 
-        <!-- Шкала прогресса (удобная перемотка пальцем и мышью) -->
-        <div id="timelineTrack" class="timeline-track flex-1 flex items-center px-1">
+        <div id="timelineTrack" class="timeline-track flex-1 flex items-center px-1 min-w-0">
             <div class="w-full h-2 bg-white/15 rounded-full overflow-hidden relative">
                 <div id="timelineFill" class="h-full w-0 bg-gradient-to-r from-amber-500 via-amber-300 to-yellow-200 rounded-full"></div>
             </div>
             <div id="timelineThumb" class="timeline-thumb absolute top-1/2 left-0 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.95)] transition-transform pointer-events-none"></div>
         </div>
 
-        <!-- Таймер -->
-        <div class="text-[11px] sm:text-xs font-mono text-slate-300/90 tabular-nums whitespace-nowrap px-1">
-            <span id="timeCurrent">00:00</span><span class="hidden xs:inline"> / 00:56</span>
+        <div class="text-[10px] sm:text-xs font-mono text-slate-300/90 tabular-nums whitespace-nowrap px-0.5 shrink-0">
+            <span id="timeCurrent">00:00</span><span class="hidden sm:inline"> / 00:56</span>
         </div>
 
-        <!-- Звук Mute / Unmute -->
-        <button id="btnMute" aria-label="Включить или выключить звук" title="Звук" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-amber-200 hover:bg-white/10 active:scale-95 transition cursor-pointer">
+        <button id="btnMute" aria-label="Включить или выключить звук" title="Звук" class="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-amber-200 hover:bg-white/10 active:scale-95 transition cursor-pointer shrink-0">
             <svg id="iconSoundOn" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
             </svg>
@@ -191,14 +208,12 @@
 
     <script>
         /**
-         * ============================================================================
-         * ПОСЛЕДНЯЯ ЗВЕЗДА МАЯКА — 2D Анимационный Мультфильм (Canvas + Web Audio API)
-         * Кросс-девайс версия с виртуальной кинематографической камерой (1280x720)
-         * ============================================================================
+         * ПОСЛЕДНЯЯ ЗВЕЗДА МАЯКА — 2D Мультфильм (Canvas + Web Audio API)
+         * Универсальная версия: iPhone / Android / ПК / планшеты
          */
 
         // ============================================================================
-        // 1. ПРОЦЕДУРНЫЙ ЗВУКОВОЙ ДВИЖОК (WEB AUDIO API + IOS/ANDROID UNLOCK)
+        // 1. ЗВУКОВОЙ ДВИЖОК
         // ============================================================================
         class SoundEngine {
             constructor() {
@@ -209,7 +224,6 @@
                 this.delayNode = null;
                 this.isMuted = false;
                 this.isInitialized = false;
-
                 this.noteTimer = 0;
                 this.stepIndex = 0;
                 this.ambientNoiseNode = null;
@@ -223,15 +237,17 @@
                 }
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
                 if (!AudioCtx) return;
-                this.ctx = new AudioCtx();
+                try {
+                    this.ctx = new AudioCtx();
+                } catch (e) {
+                    return;
+                }
                 this.unlockAudioContext();
 
-                // Мастер-шина
                 this.masterGain = this.ctx.createGain();
                 this.masterGain.gain.value = 0.78;
                 this.masterGain.connect(this.ctx.destination);
 
-                // Шина музыки с мягким пространственным эхом
                 this.musicGain = this.ctx.createGain();
                 this.musicGain.gain.value = 0.42;
 
@@ -251,7 +267,6 @@
                 this.musicGain.connect(this.masterGain);
                 this.musicGain.connect(this.delayNode);
 
-                // Шина звуковых эффектов
                 this.sfxGain = this.ctx.createGain();
                 this.sfxGain.gain.value = 0.65;
                 this.sfxGain.connect(this.masterGain);
@@ -261,7 +276,6 @@
                 this.isInitialized = true;
             }
 
-            // Надёжная разблокировка звука на iOS Safari и мобильном Chrome
             unlockAudioContext() {
                 if (!this.ctx) return;
                 if (this.ctx.state === 'suspended') {
@@ -295,19 +309,15 @@
                     lastOut = data[i];
                     data[i] *= 2.5;
                 }
-
                 const noise = this.ctx.createBufferSource();
                 noise.buffer = buffer;
                 noise.loop = true;
-
                 const filter = this.ctx.createBiquadFilter();
                 filter.type = 'bandpass';
                 filter.frequency.value = 320;
                 filter.Q.value = 1.8;
-
                 const windGain = this.ctx.createGain();
                 windGain.gain.value = 0.09;
-
                 noise.connect(filter);
                 filter.connect(windGain);
                 windGain.connect(this.masterGain);
@@ -315,9 +325,8 @@
                 this.ambientNoiseNode = noise;
             }
 
-            updateMusic(dt, isPlaying, sceneIndex, progress) {
+            updateMusic(dt, isPlaying, sceneIndex) {
                 if (!this.isInitialized || !isPlaying || this.isMuted) return;
-
                 if (sceneIndex <= 2) {
                     this.cricketTimer -= dt;
                     if (this.cricketTimer <= 0) {
@@ -325,10 +334,8 @@
                         this.playCricket();
                     }
                 }
-
                 const tempos = [0.68, 0.44, 0.56, 0.48, 0.36];
                 const interval = tempos[sceneIndex] || 0.5;
-
                 this.noteTimer -= dt;
                 if (this.noteTimer <= 0) {
                     this.noteTimer = interval;
@@ -338,6 +345,7 @@
             }
 
             playMusicalStep(sceneIndex, step) {
+                if (!this.ctx) return;
                 const now = this.ctx.currentTime;
                 const scales = [
                     [220.00, 261.63, 329.63, 392.00, 493.88, 392.00, 329.63, 261.63],
@@ -346,29 +354,22 @@
                     [261.63, 329.63, 392.00, 493.88, 587.33, 659.25, 587.33, 493.88],
                     [261.63, 392.00, 493.88, 523.25, 659.25, 783.99, 987.77, 1046.50]
                 ];
-
                 const scale = scales[sceneIndex] || scales[0];
                 const freq = scale[step % scale.length];
-
                 const osc = this.ctx.createOscillator();
                 const subOsc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
-
                 osc.type = sceneIndex === 4 ? 'triangle' : 'sine';
                 osc.frequency.setValueAtTime(freq, now);
-
                 subOsc.type = 'sine';
                 subOsc.frequency.setValueAtTime(freq * 0.5, now);
-
                 const peak = sceneIndex === 4 ? 0.14 : 0.09;
                 gain.gain.setValueAtTime(0.0001, now);
                 gain.gain.linearRampToValueAtTime(peak, now + 0.04);
                 gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
-
                 osc.connect(gain);
                 if (step % 4 === 0) subOsc.connect(gain);
                 gain.connect(this.musicGain);
-
                 osc.start(now);
                 subOsc.start(now);
                 osc.stop(now + 1.45);
@@ -376,7 +377,7 @@
             }
 
             playCricket() {
-                if (!this.isInitialized || this.isMuted) return;
+                if (!this.isInitialized || this.isMuted || !this.ctx) return;
                 const now = this.ctx.currentTime;
                 for (let i = 0; i < 3; i++) {
                     const t = now + i * 0.09;
@@ -396,7 +397,7 @@
             }
 
             playShootingStar() {
-                if (!this.isInitialized || this.isMuted) return;
+                if (!this.isInitialized || this.isMuted || !this.ctx) return;
                 const now = this.ctx.currentTime;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
@@ -413,7 +414,7 @@
             }
 
             playJump() {
-                if (!this.isInitialized || this.isMuted) return;
+                if (!this.isInitialized || this.isMuted || !this.ctx) return;
                 const now = this.ctx.currentTime;
                 const osc = this.ctx.createOscillator();
                 const gain = this.ctx.createGain();
@@ -430,7 +431,7 @@
             }
 
             playBridgeMagic() {
-                if (!this.isInitialized || this.isMuted) return;
+                if (!this.isInitialized || this.isMuted || !this.ctx) return;
                 const now = this.ctx.currentTime;
                 const notes = [329.63, 392.00, 493.88, 587.33, 659.25, 783.99, 987.77];
                 notes.forEach((freq, idx) => {
@@ -450,7 +451,7 @@
             }
 
             playStarChime() {
-                if (!this.isInitialized || this.isMuted) return;
+                if (!this.isInitialized || this.isMuted || !this.ctx) return;
                 const now = this.ctx.currentTime;
                 const freqs = [1046.5, 1318.5, 1567.98, 2093.0];
                 freqs.forEach((f, i) => {
@@ -470,7 +471,7 @@
             }
 
             playLighthouseIgnition() {
-                if (!this.isInitialized || this.isMuted) return;
+                if (!this.isInitialized || this.isMuted || !this.ctx) return;
                 const now = this.ctx.currentTime;
                 const chord = [130.81, 196.00, 261.63, 329.63, 392.00, 523.25, 659.25, 783.99];
                 chord.forEach((freq, idx) => {
@@ -490,13 +491,14 @@
         }
 
         // ============================================================================
-        // 2. МАТЕМАТИКА И ФИЗИКА ШАРФА (VERLET)
+        // 2. МАТЕМАТИКА И ШАРФ
         // ============================================================================
         const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
         const smoothstep = (edge0, edge1, x) => {
             const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
             return t * t * (3 - 2 * t);
         };
+        const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 
         class ScarfPhysics {
             constructor(segments = 8, segmentLength = 6.5) {
@@ -506,7 +508,6 @@
                     this.points.push({ x: 0, y: 0, oldX: 0, oldY: 0 });
                 }
             }
-
             reset(x, y) {
                 for (let i = 0; i < this.points.length; i++) {
                     this.points[i].x = x - i * this.segmentLength;
@@ -515,28 +516,23 @@
                     this.points[i].oldY = this.points[i].y;
                 }
             }
-
             update(anchorX, anchorY, facing, time, windStrength = 1) {
                 if (Math.hypot(anchorX - this.points[0].x, anchorY - this.points[0].y) > 160) {
                     this.reset(anchorX, anchorY);
                 }
                 this.points[0].x = anchorX;
                 this.points[0].y = anchorY;
-
                 for (let i = 1; i < this.points.length; i++) {
                     const p = this.points[i];
                     const vx = (p.x - p.oldX) * 0.85;
                     const vy = (p.y - p.oldY) * 0.85;
                     p.oldX = p.x;
                     p.oldY = p.y;
-
                     const breezeX = -facing * (0.52 * windStrength + Math.sin(time * 5.2 + i) * 0.28);
                     const breezeY = 0.26 + Math.cos(time * 6.8 + i * 0.8) * 0.36;
-
                     p.x += vx + breezeX;
                     p.y += vy + breezeY;
                 }
-
                 for (let iter = 0; iter < 4; iter++) {
                     this.points[0].x = anchorX;
                     this.points[0].y = anchorY;
@@ -547,7 +543,6 @@
                         const dy = p2.y - p1.y;
                         const dist = Math.hypot(dx, dy) || 0.001;
                         const diff = (this.segmentLength - dist) / dist;
-
                         if (i === 0) {
                             p2.x += dx * diff;
                             p2.y += dy * diff;
@@ -560,7 +555,6 @@
                     }
                 }
             }
-
             draw(ctx) {
                 ctx.save();
                 ctx.lineCap = 'round';
@@ -581,25 +575,27 @@
         }
 
         // ============================================================================
-        // 3. ГЛАВНЫЙ ДВИЖОК АНИМАЦИИ С КИНЕМАТОГРАФИЧЕСКОЙ АДАПТИВНОЙ КАМЕРОЙ
+        // 3. ДВИЖОК С ПРАВИЛЬНЫМ АДАПТИВНЫМ МАСШТАБИРОВАНИЕМ
         // ============================================================================
         class MovieEngine {
             constructor() {
                 this.canvas = document.getElementById('movieCanvas');
-                this.ctx = this.canvas.getContext('2d');
+                this.ctx = this.canvas.getContext('2d', { alpha: false });
                 this.sound = new SoundEngine();
 
-                this.screenW = window.innerWidth;
-                this.screenH = window.innerHeight;
-                this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-                // Виртуальное пространство сцены (1280x720) — гарантирует идеальную композицию на всех экранах
                 this.worldW = 1280;
                 this.worldH = 720;
 
-                // Состояние умной камеры (автоматически фокусируется на действии на узких портретных экранах)
+                this.screenW = window.innerWidth;
+                this.screenH = window.innerHeight;
+                this.dpr = 1;
+                this.viewScale = 1;
+                this.viewOffsetX = 0;
+                this.viewOffsetY = 0;
+
                 this.camFocusX = 640;
                 this.camTargetX = 640;
+                this.camSmooth = 0;
 
                 this.totalDuration = 56.0;
                 this.currentTime = 0;
@@ -608,56 +604,31 @@
                 this.lastFrameTime = 0;
 
                 this.scenes = [
-                    {
-                        id: 0,
-                        name: 'Сцена 1/5 • Уснувший маяк',
-                        start: 0,
-                        end: 11,
-                        subtitles: [
-                            { from: 0.6, to: 5.2, text: 'В тихой ночной долине давным-давно погас старый маяк...' },
-                            { from: 5.6, to: 10.6, text: 'Но однажды маленький фонарщик увидел, как с неба упала последняя звезда.' }
-                        ]
-                    },
-                    {
-                        id: 1,
-                        name: 'Сцена 2/5 • Грибной лес и река',
-                        start: 11,
-                        end: 23,
-                        subtitles: [
-                            { from: 11.6, to: 17.0, text: 'Схватив свой тёплый фонарик, он смело шагнул в сияющий лес.' },
-                            { from: 17.4, to: 22.6, text: 'Светлячки указывали путь через зеркальную реку и поющие камни.' }
-                        ]
-                    },
-                    {
-                        id: 2,
-                        name: 'Сцена 3/5 • Туманный овраг',
-                        start: 23,
-                        end: 35,
-                        subtitles: [
-                            { from: 23.6, to: 28.8, text: 'На пути встал глубокий туманный овраг, где спал древний каменный страж.' },
-                            { from: 29.2, to: 34.6, text: 'Фонарщик поделился искоркой своего тепла — и расцвёл мост из живых огней.' }
-                        ]
-                    },
-                    {
-                        id: 3,
-                        name: 'Сцена 4/5 • Находка и восхождение',
-                        start: 35,
-                        end: 45,
-                        subtitles: [
-                            { from: 35.6, to: 40.2, text: 'В глубине чащи дрожала крошечная упавшая звёздочка.' },
-                            { from: 40.6, to: 44.6, text: 'Вместе они поспешили на самую вершину спящего маяка.' }
-                        ]
-                    },
-                    {
-                        id: 4,
-                        name: 'Сцена 5/5 • Пробуждение света',
-                        start: 45,
-                        end: 56,
-                        subtitles: [
-                            { from: 45.6, to: 50.5, text: 'Звезда вспыхнула в хрустальной линзе — и волна золота озарила мир!' },
-                            { from: 51.0, to: 55.6, text: 'Небо проснулось, цветы раскрылись, и долина снова задышала светом.' }
-                        ]
-                    }
+                    { id: 0, name: 'Сцена 1/5 • Уснувший маяк', start: 0, end: 11,
+                      subtitles: [
+                          { from: 0.6, to: 5.2, text: 'В тихой ночной долине давным-давно погас старый маяк...' },
+                          { from: 5.6, to: 10.6, text: 'Но однажды маленький фонарщик увидел, как с неба упала последняя звезда.' }
+                      ] },
+                    { id: 1, name: 'Сцена 2/5 • Грибной лес и река', start: 11, end: 23,
+                      subtitles: [
+                          { from: 11.6, to: 17.0, text: 'Схватив свой тёплый фонарик, он смело шагнул в сияющий лес.' },
+                          { from: 17.4, to: 22.6, text: 'Светлячки указывали путь через зеркальную реку и поющие камни.' }
+                      ] },
+                    { id: 2, name: 'Сцена 3/5 • Туманный овраг', start: 23, end: 35,
+                      subtitles: [
+                          { from: 23.6, to: 28.8, text: 'На пути встал глубокий туманный овраг, где спал древний каменный страж.' },
+                          { from: 29.2, to: 34.6, text: 'Фонарщик поделился искоркой своего тепла — и расцвёл мост из живых огней.' }
+                      ] },
+                    { id: 3, name: 'Сцена 4/5 • Находка и восхождение', start: 35, end: 45,
+                      subtitles: [
+                          { from: 35.6, to: 40.2, text: 'В глубине чащи дрожала крошечная упавшая звёздочка.' },
+                          { from: 40.6, to: 44.6, text: 'Вместе они поспешили на самую вершину спящего маяка.' }
+                      ] },
+                    { id: 4, name: 'Сцена 5/5 • Пробуждение света', start: 45, end: 56,
+                      subtitles: [
+                          { from: 45.6, to: 50.5, text: 'Звезда вспыхнула в хрустальной линзе — и волна золота озарила мир!' },
+                          { from: 51.0, to: 55.6, text: 'Небо проснулось, цветы раскрылись, и долина снова задышала светом.' }
+                      ] }
                 ];
 
                 this.triggeredEvents = new Set();
@@ -673,11 +644,14 @@
                 this.bindUI();
                 this.resize();
                 window.addEventListener('resize', () => this.resize());
-                window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 120));
+                window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 150));
+                // На iOS иногда нужно пересчитать после загрузки шрифтов
+                if (document.fonts && document.fonts.ready) {
+                    document.fonts.ready.then(() => this.resize());
+                }
             }
 
             initWorldAssets() {
-                // 190 звезд на небе (включая яркие и «спящие»)
                 this.stars = Array.from({ length: 190 }, () => ({
                     x: Math.random() * this.worldW,
                     y: Math.random() * (this.worldH * 0.66),
@@ -686,14 +660,10 @@
                     speed: 1.2 + Math.random() * 2.6,
                     isDormant: Math.random() > 0.36
                 }));
-
-                // Тонкие созвездия, проявляющиеся при пробуждении света
                 this.constellations = [
-                    [ { x: 240, y: 120 }, { x: 295, y: 95 }, { x: 350, y: 130 }, { x: 390, y: 85 }, { x: 440, y: 115 } ],
-                    [ { x: 820, y: 110 }, { x: 875, y: 145 }, { x: 930, y: 105 }, { x: 910, y: 185 }, { x: 855, y: 195 } ]
+                    [{ x: 240, y: 120 }, { x: 295, y: 95 }, { x: 350, y: 130 }, { x: 390, y: 85 }, { x: 440, y: 115 }],
+                    [{ x: 820, y: 110 }, { x: 875, y: 145 }, { x: 930, y: 105 }, { x: 910, y: 185 }, { x: 855, y: 195 }]
                 ];
-
-                // 55 светлячков
                 this.fireflies = Array.from({ length: 55 }, () => ({
                     nx: Math.random(),
                     ny: 0.24 + Math.random() * 0.66,
@@ -703,8 +673,6 @@
                     speedY: (Math.random() - 0.5) * 0.018,
                     hue: Math.random() > 0.32 ? 46 : 165
                 }));
-
-                // 18 мягких боке-огоньков на переднем плане для глубины кадра
                 this.bokehParticles = Array.from({ length: 18 }, () => ({
                     nx: Math.random(),
                     ny: 0.15 + Math.random() * 0.78,
@@ -713,8 +681,6 @@
                     speedX: (Math.random() - 0.5) * 0.015,
                     hue: Math.random() > 0.4 ? 42 : 175
                 }));
-
-                // 110 травинок на переднем плане
                 this.grassBlades = Array.from({ length: 110 }, (_, i) => ({
                     x: (i / 109) * this.worldW + (Math.random() - 0.5) * 10,
                     height: 18 + Math.random() * 34,
@@ -723,12 +689,35 @@
                 }));
             }
 
+            // Ключевое исправление: правильный расчёт масштаба и смещения
             resize() {
-                this.screenW = window.innerWidth;
-                this.screenH = window.innerHeight;
-                this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const vv = window.visualViewport;
+                this.screenW = vv ? vv.width : window.innerWidth;
+                this.screenH = vv ? vv.height : window.innerHeight;
+
+                // DPR ограничиваем, чтобы не убить производительность на дешёвых Android
+                const maxDpr = window.innerWidth < 768 ? 1.75 : 2;
+                this.dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+
                 this.canvas.width = Math.round(this.screenW * this.dpr);
                 this.canvas.height = Math.round(this.screenH * this.dpr);
+
+                // Заполняем экран по большей стороне, но без обрезки критичных зон:
+                // на портретных экранах показываем всю ширину мира (1280), а по высоте обрезаем небо/землю
+                const screenRatio = this.screenW / this.screenH;
+                const worldRatio = this.worldW / this.worldH;
+
+                if (screenRatio >= worldRatio) {
+                    // Широкий экран (ПК, альбомная ориентация): масштабируем по ширине,
+                    // но высота мира будет больше экрана — центрируем по вертикали
+                    this.viewScale = this.screenW / this.worldW;
+                } else {
+                    // Узкий/портретный экран: масштабируем по высоте, чтобы весь мир по высоте влез,
+                    // но ширина мира будет больше экрана — включаем горизонтальную камеру
+                    this.viewScale = this.screenH / this.worldH;
+                }
+
+                this.viewOffsetY = (this.screenH - this.worldH * this.viewScale) * 0.5;
             }
 
             bindUI() {
@@ -780,12 +769,13 @@
                     document.getElementById('iconSoundOff').classList.toggle('hidden', !muted);
                 });
 
-                // Плавная перемотка кликом и свайпом пальца (touchstart + touchmove)
+                // Перемотка — исправлена для мыши и тача
                 let isScrubbing = false;
+
                 const seek = (clientX) => {
                     this.sound.init();
                     const rect = timelineTrack.getBoundingClientRect();
-                    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+                    const ratio = clamp((clientX - rect.left) / rect.width, 0, 1);
                     this.currentTime = ratio * this.totalDuration;
                     this.isEnded = false;
                     endOverlay.classList.add('hidden', 'opacity-0');
@@ -800,13 +790,12 @@
                 timelineTrack.addEventListener('mousedown', (e) => {
                     isScrubbing = true;
                     seek(e.clientX);
+                    e.preventDefault();
                 });
                 window.addEventListener('mousemove', (e) => {
                     if (isScrubbing) seek(e.clientX);
                 });
-                window.addEventListener('mouseup', () => {
-                    isScrubbing = false;
-                });
+                window.addEventListener('mouseup', () => { isScrubbing = false; });
 
                 timelineTrack.addEventListener('touchstart', (e) => {
                     isScrubbing = true;
@@ -815,9 +804,8 @@
                 timelineTrack.addEventListener('touchmove', (e) => {
                     if (isScrubbing && e.touches[0]) seek(e.touches[0].clientX);
                 }, { passive: true });
-                timelineTrack.addEventListener('touchend', () => {
-                    isScrubbing = false;
-                });
+                timelineTrack.addEventListener('touchend', () => { isScrubbing = false; });
+                timelineTrack.addEventListener('touchcancel', () => { isScrubbing = false; });
             }
 
             updatePlayPauseIcons() {
@@ -833,6 +821,7 @@
                 this.heroTrail = [];
                 this.camFocusX = 420;
                 this.camTargetX = 420;
+                this.camSmooth = 420;
                 this.scarf.reset(420, 540);
                 this.updatePlayPauseIcons();
             }
@@ -846,25 +835,18 @@
 
             getCurrentScene() {
                 for (let s of this.scenes) {
-                    if (this.currentTime >= s.start && this.currentTime < s.end) {
-                        return s;
-                    }
+                    if (this.currentTime >= s.start && this.currentTime < s.end) return s;
                 }
                 return this.scenes[this.scenes.length - 1];
             }
 
-            // ========================================================================
-            // ГЛАВНЫЙ ЦИКЛ ОБНОВЛЕНИЯ И РЕНДЕРА
-            // ========================================================================
             startLoop() {
                 this.lastFrameTime = performance.now();
                 const loop = (now) => {
                     const dt = Math.min((now - this.lastFrameTime) / 1000, 0.05);
                     this.lastFrameTime = now;
-
                     this.update(dt, now / 1000);
                     this.render(now / 1000);
-
                     requestAnimationFrame(loop);
                 };
                 requestAnimationFrame(loop);
@@ -884,11 +866,10 @@
                     }
                 }
 
-                // Плавное слежение камеры по горизонтали (особенно важно для портретных смартфонов)
                 this.camFocusX += (this.camTargetX - this.camFocusX) * Math.min(1, dt * 3.5);
 
                 const scene = this.getCurrentScene();
-                this.sound.updateMusic(dt, this.isPlaying, scene.id, this.currentTime / this.totalDuration);
+                this.sound.updateMusic(dt, this.isPlaying, scene.id);
                 this.updateHUD(scene);
             }
 
@@ -923,15 +904,11 @@
                 }
             }
 
-            // ========================================================================
-            // АДАПТИВНАЯ ОТРИСОВКА КАДРА (УМНЫЙ МАСШТАБ + КАМЕРА ДЛЯ ВСЕХ ЭКРАНОВ)
-            // ========================================================================
+            // Отрисовка кадра с камерой, которая работает на любом соотношении сторон
             render(clockTime) {
                 const ctx = this.ctx;
                 const sw = this.screenW;
                 const sh = this.screenH;
-                const w = this.worldW;
-                const h = this.worldH;
 
                 const scene = this.getCurrentScene();
                 const sceneLocalTime = this.currentTime - scene.start;
@@ -943,61 +920,50 @@
                 ctx.scale(this.dpr, this.dpr);
                 ctx.clearRect(0, 0, sw, sh);
 
-                // Вычисляем масштаб камеры так, чтобы высота сцены (720) полностью заполняла экран,
-                // а на узких вертикальных экранах камера плавно панорамировала за героем!
-                const isPortrait = sw < sh;
-                const scaleY = sh / h;
-                const scaleX = sw / w;
-                const cameraScale = isPortrait ? scaleY : Math.max(scaleX, scaleY);
+                // Вычисляем видимую область мира
+                const vScale = this.viewScale;
+                const worldW = this.worldW;
+                const halfVisibleWorldW = sw / vScale * 0.5;
 
-                const visibleWorldW = sw / cameraScale;
-                const halfVisibleW = visibleWorldW * 0.5;
-                const clampedFocusX = Math.max(halfVisibleW, Math.min(w - halfVisibleW, this.camFocusX));
-                const offsetX = sw * 0.5 - clampedFocusX * cameraScale;
-                const offsetY = (sh - h * cameraScale) * 0.5;
+                // Ограничиваем фокус камеры, чтобы не вылезать за границы мира
+                const focusX = clamp(this.camFocusX, halfVisibleWorldW, worldW - halfVisibleWorldW);
 
-                // 1. Небо и звезды рисуются в координатах экрана для 100% заполнения без полос
-                this.drawSkyAndStars(ctx, sw, sh, clockTime, scene.id, awakening, clampedFocusX);
+                // Смещение мира: камера следует за героем, а вертикально центрируем
+                this.viewOffsetX = sw * 0.5 - focusX * vScale;
+                this.viewOffsetY = (sh - this.worldH * vScale) * 0.5;
 
-                // 2. Переходим в виртуальное пространство сцены 1280x720 с плавной камерой
+                // 1. Небо и звёзды — рисуем в координатах экрана, чтобы не было пустых полос
+                this.drawSkyAndStars(ctx, sw, sh, clockTime, scene.id, awakening, focusX);
+
+                // 2. Мир
                 ctx.save();
-                ctx.translate(offsetX, offsetY);
-                ctx.scale(cameraScale, cameraScale);
+                ctx.translate(this.viewOffsetX, this.viewOffsetY);
+                ctx.scale(vScale, vScale);
 
                 switch (scene.id) {
-                    case 0:
-                        this.renderScene1_LighthouseAndShootingStar(ctx, w, h, sceneT, clockTime);
-                        break;
-                    case 1:
-                        this.renderScene2_MushroomForestAndRiver(ctx, w, h, sceneT, clockTime);
-                        break;
-                    case 2:
-                        this.renderScene3_MistyRavineAndGuardian(ctx, w, h, sceneT, clockTime);
-                        break;
-                    case 3:
-                        this.renderScene4_FindingStarAndClimb(ctx, w, h, sceneT, clockTime);
-                        break;
-                    case 4:
-                        this.renderScene5_AwakeningFinale(ctx, w, h, sceneT, clockTime, awakening, isPortrait);
-                        break;
+                    case 0: this.renderScene1_LighthouseAndShootingStar(ctx, this.worldW, this.worldH, sceneT, clockTime); break;
+                    case 1: this.renderScene2_MushroomForestAndRiver(ctx, this.worldW, this.worldH, sceneT, clockTime); break;
+                    case 2: this.renderScene3_MistyRavineAndGuardian(ctx, this.worldW, this.worldH, sceneT, clockTime); break;
+                    case 3: this.renderScene4_FindingStarAndClimb(ctx, this.worldW, this.worldH, sceneT, clockTime); break;
+                    case 4: this.renderScene5_AwakeningFinale(ctx, this.worldW, this.worldH, sceneT, clockTime, awakening, sw < sh); break;
                 }
 
                 ctx.restore();
 
-                // 3. Светлячки и боке-частицы глубины резкости поверх сцены
+                // 3. Частицы поверх
                 this.drawFirefliesAndBokeh(ctx, sw, sh, clockTime, awakening);
 
-                // 4. Плавные затемнения на стыках сцен
+                // 4. Переходы сцен
                 this.drawSceneTransitions(ctx, sw, sh, sceneLocalTime, sceneDuration, scene.id);
 
-                // 5. Кинематографическая виньетка
+                // 5. Виньетка
                 this.drawVignette(ctx, sw, sh);
 
                 ctx.restore();
             }
 
             // ------------------------------------------------------------------------
-            // НЕБО, СОЗВЕЗДИЯ, СЕВЕРНОЕ СИЯНИЕ И ЛУНА
+            // ФОН: небо, звёзды, полярное сияние, луна
             // ------------------------------------------------------------------------
             drawSkyAndStars(ctx, sw, sh, clockTime, sceneId, awakening, focusX) {
                 const skyGrad = ctx.createLinearGradient(0, 0, 0, sh * 0.88);
@@ -1013,7 +979,7 @@
                 ctx.fillStyle = skyGrad;
                 ctx.fillRect(0, 0, sw, sh);
 
-                // Многослойное переливающееся северное сияние
+                // Северное сияние
                 ctx.save();
                 ctx.globalCompositeOperation = 'lighter';
                 const auroraAlpha = 0.08 + awakening * 0.15;
@@ -1023,7 +989,6 @@
                     auroraGrad.addColorStop(0.35, `rgba(52, 211, 153, ${auroraAlpha * (layer === 0 ? 1 : 0.7)})`);
                     auroraGrad.addColorStop(0.68, `rgba(129, 140, 248, ${auroraAlpha * 0.85})`);
                     auroraGrad.addColorStop(1, 'rgba(251, 191, 36, 0)');
-
                     ctx.fillStyle = auroraGrad;
                     ctx.beginPath();
                     ctx.moveTo(0, sh * 0.38);
@@ -1039,7 +1004,7 @@
                 }
                 ctx.restore();
 
-                // Созвездия (проявляются в финале)
+                // Созвездия
                 if (awakening > 0.15) {
                     ctx.save();
                     ctx.strokeStyle = `rgba(253, 224, 71, ${awakening * 0.28})`;
@@ -1047,8 +1012,9 @@
                     this.constellations.forEach(pts => {
                         ctx.beginPath();
                         pts.forEach((pt, i) => {
-                            const sx = (pt.x / this.worldW) * sw;
-                            const sy = (pt.y / this.worldH) * sh;
+                            // Переводим мировые координаты в экранные с учётом камеры
+                            const sx = pt.x * this.viewScale + this.viewOffsetX;
+                            const sy = pt.y * this.viewScale + this.viewOffsetY;
                             if (i === 0) ctx.moveTo(sx, sy);
                             else ctx.lineTo(sx, sy);
                         });
@@ -1057,7 +1023,7 @@
                     ctx.restore();
                 }
 
-                // Мерцающие звезды с лёгким параллаксом от камеры
+                // Звёзды (с параллаксом от камеры)
                 const parallaxShift = (focusX - 640) * 0.08;
                 for (const s of this.stars) {
                     if (s.isDormant && awakening <= 0.05) continue;
@@ -1065,7 +1031,8 @@
                     const twinkle = 0.45 + 0.55 * Math.sin(clockTime * s.speed + s.phase);
                     const alpha = twinkle * visibility * 0.95;
 
-                    const sx = (((s.x - parallaxShift) / this.worldW) * sw + sw) % sw;
+                    const worldX = s.x - parallaxShift;
+                    const sx = ((worldX / this.worldW) * sw + sw) % sw;
                     const sy = (s.y / this.worldH) * sh;
 
                     ctx.save();
@@ -1090,7 +1057,7 @@
                     ctx.restore();
                 }
 
-                // Луна со светящимся гало
+                // Луна
                 const moonX = sw * 0.82 - parallaxShift * 0.4;
                 const moonY = sh * 0.16;
                 const moonR = Math.max(16, Math.min(24, Math.min(sw, sh) * 0.032));
@@ -1116,7 +1083,7 @@
             }
 
             // ------------------------------------------------------------------------
-            // СЦЕНА 1: НОЧНАЯ ДОЛИНА, ПОГАСШИЙ МАЯК И ПАДАЮЩАЯ ЗВЕЗДА (0 - 11с)
+            // СЦЕНА 1
             // ------------------------------------------------------------------------
             renderScene1_LighthouseAndShootingStar(ctx, w, h, t, clockTime) {
                 this.drawMountainLayer(ctx, w, h, 0.62, '#0d1936', 78, 0.0022, 0, true);
@@ -1126,7 +1093,6 @@
                 const lhBaseY = h * 0.76;
                 this.drawLighthouse(ctx, lhX, lhBaseY, 1.0, 0, clockTime);
 
-                // Падающая звезда
                 if (t > 0.36 && t < 0.72) {
                     this.triggerOnce('s1_shooting_star', () => this.sound.playShootingStar());
                     const starProgress = (t - 0.36) / 0.36;
@@ -1174,7 +1140,6 @@
                     walkCycle = clockTime * 11;
                 }
 
-                // Камера фокусируется между маяком и героем, а затем следует за героем
                 this.camTargetX = t < 0.45 ? lerp(lhX + 90, heroX, 0.5) : heroX + 60;
 
                 const heroY = h * 0.76 - Math.abs(Math.sin(walkCycle)) * 6;
@@ -1184,11 +1149,10 @@
             }
 
             // ------------------------------------------------------------------------
-            // СЦЕНА 2: ВОЛШЕБНЫЙ ГРИБНОЙ ЛЕС И РЕКА С ОТРАЖЕНИЯМИ (11 - 23с)
+            // СЦЕНА 2
             // ------------------------------------------------------------------------
             renderScene2_MushroomForestAndRiver(ctx, w, h, t, clockTime) {
                 const parallaxOffset = t * 180;
-
                 this.drawForestSilhouettes(ctx, w, h, 0.66, '#0b1836', parallaxOffset * 0.3, 14);
                 this.drawForestSilhouettes(ctx, w, h, 0.71, '#081229', parallaxOffset * 0.6, 9);
 
@@ -1200,7 +1164,6 @@
                 ctx.fillStyle = riverGrad;
                 ctx.fillRect(0, riverY, w, h - riverY);
 
-                // Отражение луны на воде
                 ctx.save();
                 ctx.globalCompositeOperation = 'lighter';
                 const moonReflX = w * 0.78;
@@ -1214,7 +1177,6 @@
                 }
                 ctx.restore();
 
-                // Рябь на воде
                 ctx.save();
                 ctx.strokeStyle = 'rgba(147, 197, 253, 0.14)';
                 ctx.lineWidth = 1.5;
@@ -1251,7 +1213,6 @@
 
                 this.camTargetX = heroX + 40;
 
-                // Биолюминесцентные грибы (разгораются ярче, когда герой рядом!)
                 const mushroomPositions = [0.12, 0.28, 0.50, 0.72, 0.90];
                 mushroomPositions.forEach((nx, idx) => {
                     const mx = nx * w;
@@ -1281,7 +1242,6 @@
                     ctx.restore();
                 });
 
-                // След движения (Motion Trail) в прыжке
                 if (this.isPlaying) {
                     this.heroTrail.push({ x: heroX, y: heroY - 18, alpha: 0.45 });
                     if (this.heroTrail.length > 10) this.heroTrail.shift();
@@ -1301,7 +1261,6 @@
                 const squashX = 1 - airStretch * 0.16;
                 const squashY = 1 + airStretch * 0.2;
 
-                // Отражение фонаря в реке
                 ctx.save();
                 ctx.globalAlpha = 0.28;
                 const reflY = riverY + (riverY - heroY) * 0.45 + 34;
@@ -1318,7 +1277,7 @@
             }
 
             // ------------------------------------------------------------------------
-            // СЦЕНА 3: ТУМАННЫЙ ОВРАГ, КАМЕННЫЙ СТРАЖ И ВОЛШЕБНЫЙ МОСТ (23 - 35с)
+            // СЦЕНА 3
             // ------------------------------------------------------------------------
             renderScene3_MistyRavineAndGuardian(ctx, w, h, t, clockTime) {
                 this.drawMountainLayer(ctx, w, h, 0.58, '#0b132b', 80, 0.0025, 0.8, true);
@@ -1349,7 +1308,6 @@
                 const bridgeGrowth = smoothstep(0.35, 0.68, t);
                 this.drawStoneGuardian(ctx, guardianX, guardianY, bridgeGrowth, clockTime);
 
-                // Многослойный клубящийся туман в глубине оврага
                 ctx.save();
                 const mistGrad = ctx.createLinearGradient(0, groundY - 12, 0, h);
                 mistGrad.addColorStop(0, 'rgba(148, 163, 184, 0.04)');
@@ -1437,7 +1395,7 @@
             }
 
             // ------------------------------------------------------------------------
-            // СЦЕНА 4: ВСТРЕЧА СО ЗВЕЗДОЧКОЙ И ПОДЪЕМ НА МАЯК (35 - 45с)
+            // СЦЕНА 4
             // ------------------------------------------------------------------------
             renderScene4_FindingStarAndClimb(ctx, w, h, t, clockTime) {
                 this.drawMountainLayer(ctx, w, h, 0.62, '#0c1733', 65, 0.002, 2.2, true);
@@ -1481,7 +1439,7 @@
             }
 
             // ------------------------------------------------------------------------
-            // СЦЕНА 5: КУЛЬМИНАЦИЯ — ВСПЫШКА МАЯКА И ПРОБУЖДЕНИЕ ДОЛИНЫ (45 - 56с)
+            // СЦЕНА 5
             // ------------------------------------------------------------------------
             renderScene5_AwakeningFinale(ctx, w, h, t, clockTime, awakening, isPortrait) {
                 const farColor = lerpColor('#0d1936', '#1e3263', awakening);
@@ -1497,7 +1455,6 @@
                     this.triggerOnce('s5_ignition', () => this.sound.playLighthouseIgnition());
                 }
 
-                // Расходящаяся волна золотого света
                 if (t > 0.18 && t < 0.75) {
                     const waveT = (t - 0.18) / 0.57;
                     const maxR = Math.hypot(w, h);
@@ -1532,7 +1489,6 @@
                 this.drawHero(ctx, lhX - 58, groundY, 1, 1, 1, clockTime, 1.25);
                 this.drawForegroundGrass(ctx, w, h, 0.76, clockTime, awakening);
 
-                // Адаптивный финальный титр на звёздном небе (гарантированно помещается даже на узких экранах)
                 const titleAlpha = smoothstep(0.45, 0.72, t);
                 if (titleAlpha > 0.01) {
                     ctx.save();
@@ -1559,7 +1515,7 @@
             }
 
             // ========================================================================
-            // ДЕТАЛИЗИРОВАННЫЕ ОБЪЕКТЫ И ПЕРСОНАЖИ
+            // ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ РИСОВАНИЯ
             // ========================================================================
             drawHero(ctx, x, y, facing, scaleX, scaleY, clockTime, lanternPower = 1.0) {
                 const neckX = x - facing * 4;
@@ -1571,20 +1527,17 @@
                 ctx.translate(x, y);
                 ctx.scale(facing * scaleX, scaleY);
 
-                // Тень
                 ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
                 ctx.beginPath();
                 ctx.ellipse(0, 2, 15, 4.5, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Лапки
                 ctx.fillStyle = '#0f172a';
                 ctx.beginPath();
                 ctx.roundRect(-7, -8, 5, 8, 2.5);
                 ctx.roundRect(2, -8, 5, 8, 2.5);
                 ctx.fill();
 
-                // Плащ с мягким контурным светом от фонаря
                 const bodyGrad = ctx.createLinearGradient(-12, -34, 14, -4);
                 bodyGrad.addColorStop(0, '#1e293b');
                 bodyGrad.addColorStop(0.65, '#334155');
@@ -1597,7 +1550,6 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // Ушки
                 ctx.fillStyle = '#1e293b';
                 ctx.beginPath();
                 ctx.moveTo(-8, -29);
@@ -1613,7 +1565,6 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // Глаза с морганием
                 const blink = Math.sin(clockTime * 1.7) > 0.96;
                 ctx.fillStyle = '#fef08a';
                 ctx.shadowColor = '#fde047';
@@ -1629,7 +1580,6 @@
                 }
                 ctx.shadowBlur = 0;
 
-                // Посох и стеклянный фонарик с живым огоньком
                 const lanternX = 18;
                 const lanternY = -20 + Math.sin(clockTime * 5) * 1.8;
 
@@ -1710,7 +1660,6 @@
                 ctx.translate(x, baseY);
                 ctx.scale(scale, scale);
 
-                // God rays (объёмные световые лучи маяка)
                 if (lightPower > 0.02) {
                     ctx.save();
                     ctx.globalCompositeOperation = 'lighter';
@@ -1950,7 +1899,6 @@
                 ctx.save();
                 ctx.globalCompositeOperation = 'lighter';
 
-                // Светлячки
                 for (const f of this.fireflies) {
                     const x = ((f.nx + clockTime * f.speedX) % 1 + 1) % 1 * sw;
                     const y = (f.ny + Math.sin(clockTime * 1.5 + f.phase) * 0.03) * sh;
@@ -1966,7 +1914,6 @@
                     ctx.fill();
                 }
 
-                // Мягкие боке-блики на переднем плане
                 for (const b of this.bokehParticles) {
                     const x = ((b.nx + clockTime * b.speedX) % 1 + 1) % 1 * sw;
                     const y = (b.ny + Math.cos(clockTime * 0.8 + b.phase) * 0.025) * sh;
@@ -2023,6 +1970,13 @@
         window.addEventListener('load', () => {
             const movie = new MovieEngine();
             movie.startLoop();
+        });
+
+        // Дополнительный ресайз после смены ориентации на iOS
+        window.addEventListener('resize', () => {
+            setTimeout(() => {
+                if (window.movieInstance) window.movieInstance.resize();
+            }, 200);
         });
     </script>
 </body>
